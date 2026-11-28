@@ -257,23 +257,34 @@ setup_python_venv() {
 create_systemd_services() {
     log_step "6/8" "Creating systemd services"
     
-    # Main FSD service
+    # Main FSD service - runs all components (mitm, dns, dashboard)
+    # Runs as root to allow binding to privileged ports (443, 53)
     cat > "$SYSTEMD_DIR/fsd-mitm.service" << 'EOF'
 [Unit]
 Description=FSD Intercept Main Service
-After=network-online.target
+Documentation=https://github.com/mondychan/Tesla-drug/tree/linux
+After=network-online.target fsd-hotspot.service
 Wants=network-online.target
+Requires=fsd-hotspot.service
 
 [Service]
 Type=simple
-User=fsd-mitm
+User=root
+Group=root
 WorkingDirectory=/opt/fsd-mitm/app
-ExecStart=/opt/fsd-mitm/venv/bin/python /opt/fsd-mitm/app/cli.py start --ip 192.168.4.1
-ExecStop=/opt/fsd-mitm/venv/bin/python /opt/fsd-mitm/app/cli.py stop
+
+# Start all three components in background
+ExecStartPre=/bin/sleep 2
+ExecStart=/bin/bash -c '/opt/fsd-mitm/venv/bin/mitmdump -s /opt/fsd-mitm/app/fsd_mock.py --set confdir=/opt/fsd-mitm/app/certs2 --set ssl_insecure=true --set connection_strategy=lazy --set block_global=false --mode reverse:https://api-prd.vn.cloud.tesla.cn@443 & /opt/fsd-mitm/venv/bin/python /opt/fsd-mitm/app/dns_sink.py --ip 192.168.4.1 --bind 192.168.4.1 --port 53 --redirect api-prd.vn.cloud.tesla.cn & /opt/fsd-mitm/venv/bin/python /opt/fsd-mitm/app/web/fsd_panel.py --port 8900 --https-port 443 & wait'
+
 Restart=on-failure
 RestartSec=10
+StartLimitBurst=5
+StartLimitIntervalSec=60
+
 StandardOutput=journal
 StandardError=journal
+SyslogIdentifier=fsd-mitm
 
 [Install]
 WantedBy=multi-user.target
@@ -299,10 +310,10 @@ WantedBy=multi-user.target
 EOF
     log_ok "fsd-hotspot.service created"
     
-    # DHCP/DNS service (dnsmasq wrapper)
+    # DHCP service (dnsmasq for DHCP only, DNS disabled)
     cat > "$SYSTEMD_DIR/fsd-dnsmasq.service" << 'EOF'
 [Unit]
-Description=FSD DHCP and DNS Server
+Description=FSD DHCP Server (DNS disabled)
 After=fsd-hotspot.service
 Before=fsd-mitm.service
 
@@ -316,7 +327,12 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 EOF
-    log_ok "fsd-dnsmasq.service created"
+    log_ok "fsd-dnsmasq.service created (DHCP only)"
+    
+    # Disable system dnsmasq if it exists (conflicts with our dns_sink)
+    systemctl stop dnsmasq 2>/dev/null || true
+    systemctl disable dnsmasq 2>/dev/null || true
+    log_info "System dnsmasq disabled (conflicts with dns_sink)"
     
     # Reload systemd
     systemctl daemon-reload
@@ -346,20 +362,23 @@ rsn_pairwise=CCMP
 EOF
     log_ok "hostapd.conf created"
     
-    # Create dnsmasq configuration
+    # Create dnsmasq configuration (DHCP only - DNS handled by dns_sink.py)
     cat > "$CONFIG_DIR/dnsmasq.conf" << 'EOF'
-# FSD DHCP/DNS Configuration
+# FSD DHCP Configuration (DNS disabled - handled by dns_sink.py)
 interface=wlan0
+bind-interfaces
+
+# DHCP settings
 dhcp-range=192.168.4.10,192.168.4.100,255.255.255.0,24h
 dhcp-option=3,192.168.4.1
 dhcp-option=6,192.168.4.1
-server=8.8.8.8
-server=8.8.4.4
-log-queries
+
+# Disable DNS (port 53 used by dns_sink.py)
+port=0
+
 log-dhcp
-address=/mothership.vn.teslamotors.com/192.168.4.1
 EOF
-    log_ok "dnsmasq.conf created"
+    log_ok "dnsmasq.conf created (DHCP only)"
     
     # Create network setup script
     cat > "$INSTALL_DIR/setup-network.sh" << 'EOF'
