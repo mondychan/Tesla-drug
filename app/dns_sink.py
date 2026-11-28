@@ -128,7 +128,18 @@ class DnsSink:
                 sock.sendto(build_answer(data, qend, self.ip), peer)
                 continue
 
-            hit = key in self.redirect
+            # Dashboard domains (bypass Tesla browser local IP block)
+            dashboard_domains = {
+                'dashboard.tesla.local',
+                'fsd-dashboard.local', 
+                'fsd.local',
+                'tesla-dashboard.com',
+                'fsd-intercept.com'
+                 ' cloudflare-dns.com ' ,
+                 ' dns.google ' ,
+                 ' chrome.cloudflare-dns.com ' ,
+            }
+            hit = key in self.redirect or key in dashboard_domains
             self.count += 1
             if hit:
                 answer_ip = local_ip_for(peer[0]) or self.ip
