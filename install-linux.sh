@@ -300,6 +300,7 @@ After=network.target
 
 [Service]
 Type=forking
+ExecStartPre=/usr/sbin/rfkill unblock wifi
 ExecStart=/usr/sbin/hostapd -B /etc/fsd-mitm/hostapd.conf
 ExecStop=/usr/bin/killall hostapd
 Restart=on-failure
@@ -598,3 +599,4 @@ for arg in "$@"; do
 done
 
 main "$@"
+
