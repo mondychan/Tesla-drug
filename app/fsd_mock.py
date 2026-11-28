@@ -78,6 +78,9 @@ class FsdMock:
         self.mode_mtime = 0.0
         self._load_mode(force=True)
         self.req_dir = os.path.join(self.log_dir, "requests")
+        self.resp_dir = os.path.join(self.log_dir, "responses")
+        os.makedirs(self.resp_dir, exist_ok=True)
+        self._observe_requests = {}  # Track requests in observe mode for matching responses
         self._hs_seen: set[str] = set()
         self.ca_subject = ""
         try:
@@ -295,6 +298,61 @@ class FsdMock:
             self._log("NEAR_MISS", flow)
             ctx.log.info(f"[fsd_mock] near-miss {flow.request.method} {flow.request.pretty_url}")
 
+
+    def response(self, flow: http.HTTPFlow) -> None:
+        """Capture response from Tesla server in observe mode"""
+        # Only process if we tracked this request in observe mode
+        req_id = id(flow)
+        if req_id not in self._observe_requests:
+            return
+        
+        req_info = self._observe_requests.pop(req_id)
+        
+        if not flow.response:
+            return
+            
+        # Capture response details
+        resp_body = flow.response.content or b""
+        resp_ctype = flow.response.headers.get("content-type", "")
+        
+        resp_info = {
+            "resp_status": flow.response.status_code,
+            "resp_bytes": len(resp_body),
+            "resp_md5": hashlib.md5(resp_body).hexdigest() if resp_body else "",
+            "resp_ctype": resp_ctype[:80],
+        }
+        
+        # Save response body to file
+        if resp_body:
+            name = f"{time.strftime('%Y%m%d-%H%M%S')}-{resp_info['resp_md5'][:8]}.bin"
+            try:
+                with open(os.path.join(self.resp_dir, name), "wb") as fh:
+                    fh.write(resp_body)
+                resp_info["resp_file"] = name
+                
+                # Try to parse as JSON for preview
+                head = resp_body[:512]
+                try:
+                    if "json" in resp_ctype or head[:1] in (b"{", b"["):
+                        parsed = json.loads(resp_body.decode("utf-8"))
+                        resp_info["resp_json"] = parsed
+                        resp_info["resp_head"] = json.dumps(parsed, ensure_ascii=False)[:256]
+                    else:
+                        resp_info["resp_head"] = head.decode("utf-8", "replace")
+                except (ValueError, UnicodeDecodeError):
+                    resp_info["resp_head"] = head.hex()
+            except OSError:
+                pass
+        
+        # Merge request and response info
+        full_info = {**req_info, **resp_info}
+        self._log("OBSERVE_RESPONSE", flow, full_info)
+        
+        ctx.log.warn(
+            f"[fsd_mock] OBSERVE response {flow.response.status_code} "
+            f"{flow.request.method} {flow.request.pretty_url} "
+            f"req={req_info.get('req_bytes', 0)}B resp={resp_info['resp_bytes']}B"
+        )
 
     # ---------------- Handshake observation (real vehicle records one line per TLS establishment) ----------------
     def _hs(self, rec: dict) -> None:
