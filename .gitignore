@@ -5,3 +5,40 @@ logs/
 __pycache__/
 *.pyc
 /dist/
+
+# Backup files
+*.bak
+*.backup
+*.tmp
+
+# Linux-specific
+*.log
+*.pid
+*.sock
+/var/
+/opt/fsd-mitm/
+
+# Configuration overrides
+/etc/fsd-mitm/*.local
+/opt/fsd-mitm/*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+Thumbs.db
+Desktop.ini
+
+# Test coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Build artifacts
+*.egg-info/
+build/
+dist/
