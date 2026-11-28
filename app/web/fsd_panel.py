@@ -36,6 +36,7 @@ HSLOG = os.path.join(LOGS, "handshake.log")
 CARREC = os.path.join(LOGS, "car_recent.jsonl")   # vehicle request rolling cache (max 999 entries)
 CAR_CAP = 999
 PAYLOAD = os.path.join(ROOT, "payload.json")
+MODE_FILE = os.path.join(ROOT, "mode.json")
 CAR_IP = os.environ.get("FSD_CAR_IP", "192.168.199.95")
 CAR_MAC = os.environ.get("FSD_CAR_MAC", "4C:FC:AA:00:00:00")
 HTTPS_PORT = int(os.environ.get("FSD_HTTPS_PORT", "443"))
@@ -267,6 +268,19 @@ def _tail(path: str, n: int = 5000) -> list:
     return rows[-n:]
 
 
+
+def _read_mode() -> str:
+    "`"`"Read current mode from mode.json"`"`"
+    try:
+        if os.path.exists(MODE_FILE):
+            with open(MODE_FILE, encoding="utf-8") as fh:
+                data = json.load(fh)
+                mode = str(data.get("mode", "reply")).lower()
+                if mode in ("observe", "reply"):
+                    return mode
+    except (OSError, ValueError, KeyError):
+        pass
+    return "reply"
 def _payload_info() -> dict:
     try:
         with open(PAYLOAD, "rb") as fh:
@@ -474,6 +488,7 @@ def build_state() -> dict:
     redirects = [d for d in apidns if str(d.get("action", "")).startswith("REDIRECT")]
     conns = [c for c in _tcp_conns() if c["car"]]
     return {
+        "mode": _read_mode(),
         "now": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "ip": CAR_IP, "mac": CAR_MAC, "vin": vin,
         "tls": bool(car),
@@ -503,6 +518,8 @@ def build_state() -> dict:
 CSS = """
 *{box-sizing:border-box}
 body{margin:0;background:#0d1117;color:#e6edf3;font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+.badge.observe-mode{background:#238636;color:#fff;font-weight:700;font-size:13px;padding:4px 12px;border-radius:6px;border:2px solid #2ea043}
+.badge.reply-mode{background:#da3633;color:#fff;font-weight:700;font-size:13px;padding:4px 12px;border-radius:6px;border:2px solid #f85149}
 header{padding:12px 18px;border-bottom:1px solid #30363d;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 h1{font-size:16px;margin:0}
 .wrap{padding:16px 18px;max-width:1280px;margin:0 auto}
@@ -744,7 +761,15 @@ def render() -> str:
         "<section><h2>config change records (who changed delivery fields when)</h2><table><thead><tr>"
         "<th>time</th><th>source</th><th>bytes</th><th>md5</th><th>fields count</th></tr></thead><tbody>" +
         "".join(cfg_rows) + "</tbody></table></section>"
-        "<section><h2>Current reply packet payload · <code>" + esc(p["md5"]) + "</code></h2><pre>" +
+        "<section><h2>Current reply packet payload · <code>" + esc(p["md5"]) + "</code></h2>" +
+        ("<div style='background:#238636;color:#fff;padding:12px;margin:10px 0;border-radius:6px;border:2px solid #2ea043'>"
+         "<strong>⚠️ OBSERVE MODE ACTIVE</strong><br>"
+         "This payload is NOT being sent to vehicles. All requests pass through transparently to Tesla servers. "
+         "Traffic is logged only.</div>" if s["mode"] == "observe" else
+         "<div style='background:#da3633;color:#fff;padding:12px;margin:10px 0;border-radius:6px;border:2px solid #f85149'>"
+         "<strong>⚠️ REPLY MODE ACTIVE</strong><br>"
+         "This payload IS being sent to vehicles. Requests are intercepted and this fake response is delivered.</div>") +
+        "<pre>" +
         esc(json.dumps(p["json"], ensure_ascii=False, indent=2)) + "</pre></section>"
         "<section><h2>Link count (ARP redirection)</h2><table><thead><tr><th>poison frames</th><th>DNS requests</th>"
         "<th>DNS redirect</th><th>L2 forward</th><th>RST</th><th>errors</th></tr></thead><tbody><tr>"
