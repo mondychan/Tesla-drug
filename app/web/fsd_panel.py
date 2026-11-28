@@ -780,7 +780,7 @@ def api_state():
 def main() -> int:
     global CAR_IP, CAR_MAC, HTTPS_PORT
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8900)
     ap.add_argument("--https-port", type=int, default=HTTPS_PORT)
     ap.add_argument("--car-ip", default=CAR_IP)
