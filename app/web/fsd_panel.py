@@ -48,7 +48,7 @@ def _local_ips() -> set[str]:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.connect(("223.5.5.5", 53))
             ips.add(sock.getsockname()[0])
-    except OSerrors:
+    except OSError:
         pass
     return ips
 
@@ -91,7 +91,7 @@ def _save_payload(data: bytes, source: str = "") -> None:
         prev_md5 = hashlib.md5(prev).hexdigest()
         with open(PAYLOAD + ".bak", "wb") as dst:
             dst.write(prev)
-    except OSerrors:
+    except OSError:
         pass
     with open(PAYLOAD, "wb") as fh:
         fh.write(data)
@@ -117,7 +117,7 @@ def log_config_change(md5: str, tag: str) -> None:
         with open(os.path.join(LOGS, "config_history.jsonl"), "a", encoding="utf-8") as fh:
             fh.write(json.dumps({"ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
                                  "source": tag, "prev_md5": md5}, ensure_ascii=False) + "\n")
-    except OSerrors:
+    except OSError:
         pass
 
 
@@ -253,7 +253,7 @@ def payload_page():
 def _tail(path: str, n: int = 5000) -> list:
     rows = []
     try:
-        with open(path, encoding="utf-8", errorss="replace") as fh:
+        with open(path, encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 line = line.strip()
                 if not line:
@@ -262,7 +262,7 @@ def _tail(path: str, n: int = 5000) -> list:
                     rows.append(json.loads(line))
                 except json.JSONDecodeerrors:
                     continue
-    except OSerrors:
+    except OSError:
         return []
     return rows[-n:]
 
@@ -327,7 +327,7 @@ def _tcp_conns() -> list:
 def _arp_stats() -> dict:
     stats = {"poison": 0, "dns": 0, "redirect": 0, "fwd_l2": 0, "rst": 0, "errors": 0}
     try:
-        with open(ARP, encoding="utf-8", errorss="replace") as fh:
+        with open(ARP, encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 if "stats {" not in line:
                     continue
@@ -341,7 +341,7 @@ def _arp_stats() -> dict:
                 for k in stats:
                     if isinstance(d.get(k), int):
                         stats[k] = d[k]
-    except OSerrors:
+    except OSError:
         pass
     return stats
 
@@ -378,13 +378,13 @@ def _maintain_car_recent() -> None:
         if os.path.exists(CARREC) and os.path.getmtime(HITS) <= os.path.getmtime(CARREC):
             return
         rows = []
-        with open(HITS, encoding="utf-8", errorss="replace") as fh:
+        with open(HITS, encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 if '"client": "192.168.' in line:
                     rows.append(line if line.endswith("\n") else line + "\n")
         with open(CARREC, "w", encoding="utf-8") as fh:
             fh.writelines(rows[-CAR_CAP:])
-    except OSerrors:
+    except OSError:
         pass
 
 
