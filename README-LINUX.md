@@ -467,10 +467,10 @@ sudo -u fsd-mitm /opt/fsd-mitm/venv/bin/pip install -r /opt/fsd-mitm/app/require
 - ✅ Observe mode
 - ✅ Hot-reload
 
-**Not yet ported:**
-- ❌ ARP redirection (router mode)
-- ❌ Windows-specific tools (keep_hotspot.ps1, etc.)
-- ❌ Supervisor/watchdog (use systemd instead)
+**Linux-native implementations:**
+- ✅ Routing/NAT (iptables MASQUERADE replaces Windows ARP redirection)
+- ✅ Service watchdog (systemd Restart=on-failure replaces supervise_all.py)
+- ➖ Windows PowerShell tools (not needed - Linux uses bash/systemd)
 
 ---
 
