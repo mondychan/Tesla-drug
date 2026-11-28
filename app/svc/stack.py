@@ -1,10 +1,10 @@
-"""svc/stack.py — 常驻守护：DNS sink + mitmproxy reverse(4567) + proxy(8080)
+"""svc/stack.py — Persistent daemon: DNS sink + mitmproxy reverse(4567) + proxy(8080)
 
-  - 每 8 秒检查一次端口，挂了自动拉起
-  - 所有子进程日志写到 logs\\<name>.log
-  - 位置：C:\\fsd-mitm\\svc\\stack.py
+  - Check ports every 8 seconds, auto-restart if down
+  - All subprocess logs written to logs\<name>.log
+  - Location: C:\fsd-mitm\svc\stack.py
 
-启动（脱离当前会话，关了终端也不死）：
+start (detach from current session, survives terminal close):
   Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
       CommandLine = '"C:\\fsd-mitm\\venv\\Scripts\\python.exe" "C:\\fsd-mitm\\svc\\stack.py"'
       CurrentDirectory = 'C:\\fsd-mitm'
@@ -36,8 +36,8 @@ IGNORE = r"^(hermes-prd|hermes-stream-prd|telemetry-prd)\.vn\.cloud\.tesla\.cn(?
 LOGS.mkdir(parents=True, exist_ok=True)
 proc: dict[str, subprocess.Popen] = {}
 
-# 单实例锁：多个启动器（Startup .cmd / 计划任务 / 手动双击）同时触发时，
-# 只允许一份守护进程，其余进程绑定失败直接退出，避免重复拉起 dns/reverse/proxy/web。
+# Single instance lock: when multiple starters (Startup .cmd / scheduled tasks / manual double-click) trigger simultaneously,
+# only one daemon process allowed, others fail to bind and exit directly, avoid duplicate launching of dns/reverse/proxy/web.
 LOCK_PORT = 45799
 _lock_sock: socket.socket | None = None
 
@@ -82,7 +82,7 @@ def tcp_open(port: int) -> bool:
 
 
 def udp_open(port: int) -> bool:
-    """Windows 上没法直接判断 UDP 是否被占，用 bind 反证。"""
+    """On Windows cannot directly check if UDP is occupied, use bind as proof by contradiction."""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
@@ -162,7 +162,7 @@ def ensure(ip: str) -> str:
             proc.pop(name)
 
 
-    # 换了 WiFi/网段：DNS 应答里写的是启动时的 IP，必须跟着换
+    # Changed WiFi/network segment: DNS reply contains IP from start time, must change accordingly
     if LAST_IP["ip"] and LAST_IP["ip"] != ip:
         log(f"local ip changed {LAST_IP['ip']} -> {ip} | restarting dns sink")
         old = proc.pop("dns", None)
@@ -216,10 +216,15 @@ def main() -> None:
                            "udp53": dns_status == "listening",
                            "dns_status": dns_status,
                            "children": {k: v.pid for k, v in proc.items()}}, fh, ensure_ascii=False)
-        except Exception as exc:  # 守护进程不能死
+        except Exception as exc:  # daemon process must not die
             log(f"ensure error: {type(exc).__name__}: {exc}")
         time.sleep(8)
 
 
 if __name__ == "__main__":
     main()
+
+
+
+
+

@@ -12,7 +12,7 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORM_FILES = {
-    "windows": ["app", "PLATFORMS.md", "install.ps1", "一键安装.cmd"],
+    "windows": ["app", "PLATFORMS.md", "install.ps1", "Quick-Install.cmd"],
     "macos": ["app", "PLATFORMS.md", "install.sh", "fsd-mitm"],
     "linux": ["app", "PLATFORMS.md", "install.sh", "fsd-mitm"],
 }
@@ -80,7 +80,7 @@ def build(platform: str, version: str, output_dir: Path) -> Path:
             modes = {member.name: member.mode for member in members}
 
     required = ["PLATFORMS.md", "app/cli.py", "app/requirements.txt"]
-    required += ["install.ps1", "一键安装.cmd"] if platform == "windows" else ["install.sh", "fsd-mitm"]
+    required += ["install.ps1", "Quick-Install.cmd"] if platform == "windows" else ["install.sh", "fsd-mitm"]
     missing = [item for item in required if not any(name.endswith(item) for name in names)]
     invalid_unix = platform != "windows" and any(Path(name).suffix.lower() in WINDOWS_ONLY_SUFFIXES for name in names)
     scripts_executable = platform == "windows" or all(
@@ -109,3 +109,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

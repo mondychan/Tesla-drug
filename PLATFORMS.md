@@ -1,24 +1,24 @@
-# macOS / Linux 运行说明
+# macOS / Linux Running Instructions
 
-Windows 原有的 PowerShell 启动方式保留。新增的 `app/cli.py` 用 Python 管理热点模式的三个服务：443 反向代理、DNS 重定向和 8900 看板。
+The original Windows PowerShell startup method is preserved. The new `app/cli.py` uses Python to manage three services in hotspot mode: 443 reverse proxy, DNS redirection, and 8900 dashboard.
 
-## 安装依赖
+## Install Dependencies
 
-从 macOS/Linux Release 包解压后，在项目目录运行安装脚本；它会创建 `.venv` 并安装 Python 依赖：
+After extracting from macOS/Linux Release package, run the installation script in the project directory; it will create `.venv` and install Python dependencies:
 
 ```sh
 ./install.sh
 ```
 
-也可以手动执行 `python3 -m venv .venv` 和 `.venv/bin/python -m pip install -r app/requirements.txt`。
+You can also manually run `python3 -m venv .venv` and `.venv/bin/python -m pip install -r app/requirements.txt`.
 
-## 配置网络
+## Configure Network
 
-先用系统的网络管理工具创建 Wi-Fi 热点，并开启上行网络共享。确认热点接口有固定 IPv4 地址；热点客户端的 DNS 请求需要发往这台电脑。Linux 可用 NetworkManager 或 hostapd，macOS 可在系统设置中配置互联网共享。热点接口和上行接口由各操作系统管理，`cli.py` 不会改写网络、路由或防火墙配置。
+First use the system's network management tool to create a Wi-Fi hotspot and enable upstream network sharing. Confirm the hotspot interface has a fixed IPv4 address; hotspot clients' DNS requests need to be sent to this computer. Linux can use NetworkManager or hostapd, macOS can configure Internet Sharing in System Settings. Hotspot interface and upstream interface are managed by each operating system, `cli.py` will not modify network, routing, or firewall configuration.
 
-## 启动服务
+## Start Services
 
-把命令里的 `10.42.0.1` 换成热点接口的 IPv4 地址。443 和 53 是特权端口，因此 macOS/Linux 需要以管理员权限运行服务；启动、查看和停止都使用同一权限级别：
+Replace `10.42.0.1` in the command with your hotspot interface IPv4 address. 443 and 53 are privileged ports, so macOS/Linux need to run services with administrator privileges; start, status, and stop all use the same privilege level:
 
 ```sh
 ./fsd-mitm start --ip 10.42.0.1
@@ -26,27 +26,27 @@ Windows 原有的 PowerShell 启动方式保留。新增的 `app/cli.py` 用 Pyt
 ./fsd-mitm stop
 ```
 
-`fsd-mitm` 会通过 `sudo` 运行服务管理命令。Windows Release 包保留 `install.ps1` 和“一键安装.cmd”。
+`fsd-mitm` will run service management commands via `sudo`. Windows Release package preserves `install.ps1` and "Quick-Install.cmd".
 
-如果车机 IP 固定，可补充 `--car-ip 10.42.0.20`，看板会用它显示二层连通状态和 443 连接。默认端口为 TCP 443、UDP 53、看板 TCP 8900；可用 `--https-port`、`--dns-port` 和 `--dashboard-port` 调整。
+If vehicle IP is fixed, you can add `--car-ip 10.42.0.20`, dashboard will use it to show layer-2 connectivity status and 443 connection. Default ports are TCP 443, UDP 53, dashboard TCP 8900; can be adjusted with `--https-port`, `--dns-port`, and `--dashboard-port`.
 
-服务日志和进程记录放在 `app/logs/`。`stop` 只停止 CLI 记录且命令行仍匹配本项目服务标记的进程。
+Service logs and process records are in `app/logs/`. `stop` only stops processes that CLI recorded and whose command line still matches this project's service markers.
 
-## Python 代码入口
+## Python Code Entry Points
 
-- `app/cli.py`：`argparse` 子命令、虚拟环境程序路径解析、子进程启动与状态记录。
-- `app/dns_sink.py`：`--bind` 让 DNS 只监听热点接口地址；默认仍监听所有 IPv4 网卡。
-- `app/web/fsd_panel.py`：按 Windows、Linux、macOS 选择连接状态和 `ping` 命令；车机 IP/MAC 可通过环境变量配置。
-- `app/requirements.txt`：Windows 专用依赖用 `sys_platform` 条件标记，避免在 macOS/Linux 安装。
+- `app/cli.py`: `argparse` subcommands, virtual environment program path resolution, subprocess startup and status recording.
+- `app/dns_sink.py`: `--bind` makes DNS only listen on hotspot interface address; default still listens on all IPv4 interfaces.
+- `app/web/fsd_panel.py`: Selects connection status and `ping` command based on Windows, Linux, macOS; vehicle IP/MAC can be configured via environment variables.
+- `app/requirements.txt`: Windows-specific dependencies marked with `sys_platform` conditions to avoid installing on macOS/Linux.
 
-这个入口负责应用服务，不负责自动创建热点，也不自动开放系统防火墙。使用前需要自行配置热点、共享、客户端 DNS 和入站访问规则。
+This entry point manages application services, does not automatically create hotspot, and does not automatically open system firewall. Users need to configure hotspot, sharing, client DNS, and inbound access rules before use.
 
-Release 包不携带仓库中的预生成 mitmproxy CA 私钥；首次启动时会在本机生成 CA。需要在车机上信任新生成的 CA 后，TLS 拦截才能正常工作。
+Release packages do not include the pre-generated mitmproxy CA private key from the repository; CA will be generated locally on first startup. TLS interception will only work normally after trusting the newly generated CA on the vehicle.
 
-当前 macOS/Linux 入口只覆盖热点模式的应用服务；Windows 的 `start_all.ps1` 路由模式、ARP 引流和 Windows 热点管理仍由原有脚本负责。
+Current macOS/Linux entry point only covers application services in hotspot mode; Windows `start_all.ps1` router mode, ARP redirection, and Windows hotspot management are still handled by original scripts.
 
 ## GitHub Actions
 
-`.github/workflows/platform-smoke.yml` 在 `ubuntu-latest` 和 `macos-latest`、Python 3.12 上安装依赖并运行 `app/tests/platform_smoke.py`。冒烟测试使用回环地址和临时高端口，不需要管理员权限，也不会改系统网络设置；它验证服务启动、DNS 回答、看板 API、状态查询和停止清理。修改 `app/` 或本说明时会在 push / pull request 运行，也可以手动触发。
+`.github/workflows/platform-smoke.yml` installs dependencies and runs `app/tests/platform_smoke.py` on `ubuntu-latest` and `macos-latest`, Python 3.12. Smoke test uses loopback address and temporary high ports, doesn't need administrator privileges, and won't modify system network settings; it verifies service startup, DNS answers, dashboard API, status query, and stop cleanup. Runs on push / pull request when `app/` or this document is modified, can also be triggered manually.
 
-`.github/workflows/release-packages.yml` 会为 Windows 生成 ZIP，为 macOS 和 Linux 各生成 TAR.GZ。推送 `v*` 标签时会自动创建 GitHub Release 并附上三个包；手动运行该工作流只生成可下载的 Actions artifact。
+`.github/workflows/release-packages.yml` generates ZIP for Windows, TAR.GZ for macOS and Linux. When `v*` tag is pushed, it automatically creates GitHub Release and attaches all three packages; manually running this workflow only generates downloadable Actions artifact.

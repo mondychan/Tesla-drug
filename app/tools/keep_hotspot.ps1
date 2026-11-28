@@ -1,14 +1,14 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 <#
-keep_hotspot.ps1 — 保活 Windows 移动热点（FSD-PC）
+keep_hotspot.ps1 — Keepalive Windows mobile hotspot (FSD-PC)
 
-  .\tools\keep_hotspot.ps1                  # 一直盯，掉了就拉起来
+  .\tools\keep_hotspot.ps1                  # Keep monitoring, restart if down
   .\tools\keep_hotspot.ps1 -Minutes 120
-  .\tools\keep_hotspot.ps1 -Once            # 只检查一次
+  .\tools\keep_hotspot.ps1 -Once            # Check once only
 
-背景：Windows 移动热点在无客户端时会在数分钟后自动关闭（实测 18:55:25 开 → 19:00:25 关）。
-车机连 FSD-PC 之前必须保证热点在，所以这里做保活。
-日志：C:\fsd-mitm\logs\hotspot-keeper.log
+Background: Windows mobile hotspot auto-closes after a few minutes without clients (tested 18:55:25 on → 19:00:25 off).
+Must ensure hotspot is on before vehicle connects to FSD-PC, so keepalive here.
+log：C:\fsd-mitm\logs\hotspot-keeper.log
 #>
 [CmdletBinding()]
 param(
@@ -52,3 +52,7 @@ while ((Get-Date) -lt $deadline) {
     }
 }
 Log 'keeper exit (deadline)'
+
+
+
+

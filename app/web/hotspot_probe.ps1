@@ -1,8 +1,8 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 <#
-hotspot_probe.ps1 — 给 WEB 看板用的探针：输出单行 JSON
+hotspot_probe.ps1 — Probe for WEB dashboard: output single line JSON
   {"state":"On|Off","ssid":"...","clients":[{"mac":"..","name":".."}]}
-不弹 UAC、不改配置，只读。
+No UAC prompt, no config changes, read-only.
 #>
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
@@ -46,7 +46,12 @@ try {
         $out.clients += [ordered]@{ mac = $c.MacAddress; name = $name }
     }
 } catch {
-    # 拿不到客户端列表不影响状态显示
+    # Unable to get client list does not affect status display
 }
 
 $out | ConvertTo-Json -Depth 4 -Compress
+
+
+
+
+

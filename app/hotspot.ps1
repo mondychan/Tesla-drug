@@ -1,16 +1,16 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 <#
-hotspot.ps1 — 用 Windows 移动热点给车机开 WiFi（不需要管理员）
+hotspot.ps1 — Use Windows mobile hotspot to provide WiFi for vehicle (no admin needed)
 
   .\hotspot.ps1 -Action start
   .\hotspot.ps1 -Action start -Ssid FSD-SCORE -Key fsd2026!!
   .\hotspot.ps1 -Action status
   .\hotspot.ps1 -Action stop
 
-注意：
-  * Windows 11 用 Wi-Fi Direct（不需要"承载网络/Hosted network"），网卡不支持也能开；
-  * 想给车机同时保留公网，需要在 设置→网络→移动热点 里把"共享我的以下 Internet 连接"选成上行网卡；
-  * 热点网段一般是 192.168.137.0/24，本机网关 192.168.137.1 —— DNS/hosts 方案要把这个 IP 给车机。
+Note:
+  * Windows 11 uses Local Area Connection|Wi-Fi Direct (no "Hosted network" needed), can work even if NIC does not support;
+  * To give vehicle internet access, in Settings→Network→Mobile hotspot set "Share my Internet connection from" to uplink NIC;
+  * Hotspot subnet is usually 192.168.137.0/24, local gateway 192.168.137.1 -- DNS/hosts solution needs to give this IP to vehicle.
 #>
 [CmdletBinding()]
 param(
@@ -30,7 +30,7 @@ $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-O
 function Await($WinRtTask, $ResultType) {
     $asTask = $asTaskGeneric.MakeGenericMethod($ResultType)
     $task = $asTask.Invoke($null, @($WinRtTask))
-    if (-not $task.Wait(20000)) { throw '等待移动热点操作超时' }
+    if (-not $task.Wait(20000)) { throw 'Waiting for mobile hotspot operation timeout' }
     $task.Result
 }
 
@@ -38,7 +38,7 @@ function Await($WinRtTask, $ResultType) {
 [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager, Windows.Networking.NetworkOperators, ContentType = WindowsRuntime] | Out-Null
 
 $profile = [Windows.Networking.Connectivity.NetworkInformation]::GetInternetConnectionProfile()
-if (-not $profile) { throw '当前没有可用的 Internet 连接配置，先连上 Wi-Fi/以太网' }
+if (-not $profile) { throw 'No available Internet connection config currently, connect to Wi-Fi/Ethernet first' }
 
 $mgr = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::CreateFromConnectionProfile($profile)
 
@@ -48,12 +48,12 @@ switch ($Action) {
         Write-Host ("tethering state  : {0}" -f $mgr.TetheringOperationalState)
         Write-Host ("ssid             : {0}" -f $mgr.GetCurrentAccessPointConfiguration().Ssid)
         Write-Host ("max clients      : {0}" -f $mgr.MaxClientCount)
-        Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -match 'Local Area Connection|本地连接|Wi-Fi Direct' } |
+        Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -match 'Local Area Connection|Wi-Fi Direct|Local Area Connection|Wi-Fi Direct|Local Area Connection|Wi-Fi Direct' } |
             Select-Object IPAddress, InterfaceAlias | Format-Table -AutoSize | Out-String -Width 100
     }
     'start' {
         if ($mgr.TetheringOperationalState -eq 'On') {
-            Write-Host '热点已经在运行' -ForegroundColor Yellow
+            Write-Host 'Hotspot already running' -ForegroundColor Yellow
         }
         else {
             $cfg = $mgr.GetCurrentAccessPointConfiguration()
@@ -64,15 +64,15 @@ switch ($Action) {
                 $_.GetParameters()[0].ParameterType.FullName -eq 'Windows.Foundation.IAsyncAction'
             }
             $task = $asActionTask.Invoke($null, @($mgr.ConfigureAccessPointAsync($cfg)))
-            if (-not $task.Wait(20000)) { throw '保存移动热点配置超时' }
+            if (-not $task.Wait(20000)) { throw 'Save mobile hotspot config timeout' }
 
             $res = Await ($mgr.StartTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult])
             if ($res.Status -ne 'Success') {
-                throw ("启动移动热点失败: {0} {1}" -f $res.Status, $res.AdditionalErrorMessage)
+                throw ("Start mobile hotspot failed: {0} {1}" -f $res.Status, $res.AdditionalErrorMessage)
             }
         }
         Start-Sleep -Seconds 2
-        if ($mgr.TetheringOperationalState -ne 'On') { throw "移动热点状态: $($mgr.TetheringOperationalState)" }
+        if ($mgr.TetheringOperationalState -ne 'On') { throw "Mobile hotspot status: $($mgr.TetheringOperationalState)" }
         $cfg = $mgr.GetCurrentAccessPointConfiguration()
         Write-Host ("state: {0}" -f $mgr.TetheringOperationalState)
         Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -like '192.168.137.*' } |
@@ -82,8 +82,10 @@ switch ($Action) {
     'stop' {
         $res = Await ($mgr.StopTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult])
         if ($res.Status -ne 'Success') {
-            throw ("关闭移动热点失败: {0} {1}" -f $res.Status, $res.AdditionalErrorMessage)
+            throw ("Close mobile hotspot failed: {0} {1}" -f $res.Status, $res.AdditionalErrorMessage)
         }
         Write-Host ("state: {0}" -f $mgr.TetheringOperationalState)
     }
 }
+
+

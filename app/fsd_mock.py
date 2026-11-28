@@ -1,23 +1,23 @@
 """
-fsd_mock.py — mitmproxy addon: 伪造 /feature_configuration 响应
+fsd_mock.py — mitmproxy addon: Forge /feature_configuration response
 
-命中任意路径里的 /feature_configuration -> 200 + 固定 JSON，并按 body 重算
+Hit any path with /feature_configuration -> 200 + fixed JSON, recalculate by body
     X-Checksum: md5(body).hexdigest()
 
-两种接法：
-  1) 车机走 HTTP 明文（mothership.vn.teslamotors.com:4567 / 网关改写前）——不用证书：
+Two connection methods:
+  1) Vehicle uses HTTP plaintext (mothership.vn.teslamotors.com:4567 / before gateway rewrite) -- no certificate:
      mitmdump -s fsd_mock.py --mode reverse:http://<REAL_IP>:4567 \
               --listen-host 0.0.0.0 --listen-port 4567 --set keep_host_header=true
-  2) 车机/网关走 HTTPS 且愿意装 mitmproxy CA（或可被代理）：
+  2) Vehicle/gateway uses HTTPS and willing to install mitmproxy CA (or can be proxied):
      mitmdump -s fsd_mock.py --mode regular@8080 --listen-host 0.0.0.0
 
-环境变量（都可选）：
-  FSD_MOCK=0                 关闭替换（默认开）
-  FSD_MOCK_JSON=<path>       外部 JSON 覆盖 payload（自动压单行并重算 checksum）
-  FSD_MOCK_HOSTS=a.com,b.com 只对这些 Host 生效（默认全部）
-  FSD_MOCK_METHOD=POST       只对这些方法生效（默认全部）
-  FSD_MOCK_LOG_DIR=<dir>     命中日志目录（默认 ./logs）
-  FSD_MOCK_VERBOSE=1         把未命中的 feature* 请求也打出来
+Environment variables (all optional):
+  FSD_MOCK=0                 Disable replacement (enabled by default)
+  FSD_MOCK_JSON=<path>       External JSON overrides payload (auto-compress single line and recalculate checksum)
+  FSD_MOCK_HOSTS=a.com,b.com Only apply to these Hosts (default all)
+  FSD_MOCK_METHOD=POST       Only apply to these methods (default all)
+  FSD_MOCK_LOG_DIR=<dir>     Hit log directory (default ./logs)
+  FSD_MOCK_VERBOSE=1         Also print non-hit feature* requests
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ import time
 
 from mitmproxy import ctx, http
 
-# 车机侧期望的 9 个字段（compact JSON，282 字节）
+# Vehicle side expects 9 fields (compact JSON, 282 bytes)
 DEFAULT_PAYLOAD = {
     "eu_fsd_allowed_country_codes": "CHN",
     "eu_fsd_allow_region_override": True,
@@ -72,7 +72,7 @@ class FsdMock:
         self.log_all = os.environ.get("FSD_MOCK_LOG_ALL", "0") not in {"0", "false", "off"}
         self.log_dir = os.environ.get("FSD_MOCK_LOG_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs"))
         os.makedirs(self.log_dir, exist_ok=True)
-        # 模式文件：{"mode":"reply"|"observe"}，不改文件即默认 reply；看板改它即时生效
+        # Mode file: {"mode":"reply"|"observe"}, default reply if not changed; dashboard changes take effect immediately
         self.mode_path = os.environ.get("FSD_MOCK_MODE_FILE", os.path.join(os.path.dirname(os.path.abspath(__file__)), "mode.json"))
         self.mode = "reply"
         self.mode_mtime = 0.0
@@ -99,7 +99,7 @@ class FsdMock:
             "fsd_mock",
             bool,
             os.environ.get("FSD_MOCK", "1") not in {"0", "false", "False", "off"},
-            "启用 /feature_configuration 响应替换",
+            "Enable /feature_configuration response replacement",
         )
 
     def running(self) -> None:
@@ -173,7 +173,7 @@ class FsdMock:
         self.mode_mtime = mtime
 
     def _capture(self, flow: http.HTTPFlow) -> dict:
-        """把车机这条请求原样记下来：方法/头/body 长度/md5/VIN，body 落盘。"""
+        """Record this vehicle request as-is: method/headers/body length/md5/VIN, body written to disk."""
         body = flow.request.content or b""
         ctype = flow.request.headers.get("content-type", "")
         vin = ""
@@ -202,7 +202,7 @@ class FsdMock:
         return info
 
     def _maybe_reload(self) -> None:
-        """payload.json 被 WEB 面板改过就热加载，不用重启 mitmproxy。"""
+        """payload.json hot-reloads when changed by WEB panel, no need to restart mitmproxy."""
         p = self.payload_path
         if not p:
             return
@@ -226,7 +226,7 @@ class FsdMock:
         ctx.log.warn(f"[fsd_mock] payload reloaded -> {len(self.body)}B, md5={self.checksum}")
 
     def request(self, flow: http.HTTPFlow) -> None:
-        # 每条新连接第一次请求时记一次握手成功（此刻 tls_version/cipher/cert 都已就绪）
+        # Record handshake success on first request of each new connection (tls_version/cipher/cert all ready at this point)
         try:
             cc = flow.client_conn
             key = "%s|%s" % (getattr(cc, "id", ""), getattr(cc, "peername", ""))
@@ -263,16 +263,16 @@ class FsdMock:
             self._log("FLOW", flow, {"sni": getattr(flow.client_conn, "sni", None)})
 
         if self._hit(flow):
-            info = self._capture(flow)   # 先看清车机发了什么
+            info = self._capture(flow)   # First see clearly what vehicle sent
             if self.mode == "observe":
-                # 只记录不回包：请求照常走上游
+                # Only log without reply: request proceeds to upstream normally
                 self._log("OBSERVE", flow, info)
                 ctx.log.warn(f"[fsd_mock] OBSERVE-only {flow.request.method} {flow.request.pretty_url} "
                              f"({info['req_bytes']}B)")
                 return
 
             self.hits += 1
-            # 然后才回包（短路，不访问上游）
+            # Then reply (short-circuit, do not access upstream)
             flow.response = http.Response.make(
                 200,
                 self.body,
@@ -296,7 +296,7 @@ class FsdMock:
             ctx.log.info(f"[fsd_mock] near-miss {flow.request.method} {flow.request.pretty_url}")
 
 
-    # ---------------- 握手观测（真实车机每次建 TLS 都会记一行） ----------------
+    # ---------------- Handshake observation (real vehicle records one line per TLS establishment) ----------------
     def _hs(self, rec: dict) -> None:
         try:
             with open(os.path.join(self.log_dir, "handshake.log"), "a", encoding="utf-8") as fh:
@@ -332,3 +332,6 @@ class FsdMock:
             pass
 
 addons = [FsdMock()]
+
+
+

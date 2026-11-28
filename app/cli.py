@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""跨平台启动热点模式里的代理、DNS 和看板进程。"""
+"""Cross-platform start of proxy, DNS and dashboard processes in hotspot mode."""
 from __future__ import annotations
 
 import argparse
@@ -125,7 +125,7 @@ def _log_tail(service: str, lines: int = 20) -> str:
     try:
         return "\n".join((LOGS / f"{service}.log").read_text(encoding="utf-8", errors="replace").splitlines()[-lines:])
     except OSError:
-        return "日志文件不可读"
+        return "log file not readable"
 
 
 def _port_owner(port: int) -> str:
@@ -134,9 +134,9 @@ def _port_owner(port: int) -> str:
     try:
         result = subprocess.run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN"],
                                 capture_output=True, text=True, timeout=3, check=False)
-        return (result.stdout or result.stderr).strip() or "无监听进程"
+        return (result.stdout or result.stderr).strip() or "Nonelisteningprocess"
     except (OSError, subprocess.SubprocessError):
-        return "lsof 查询失败"
+        return "lsof query failed"
 
 
 def _stop_process(service: str, entry: dict) -> bool:
@@ -155,7 +155,7 @@ def _stop_process(service: str, entry: dict) -> bool:
                 time.sleep(0.1)
         return not _pid_alive(pid)
     except OSError as exc:
-        print(f"{service}: 停止失败：{exc}")
+        print(f"{service}: stopfailed：{exc}")
         return False
 
 
@@ -163,24 +163,24 @@ def start(args: argparse.Namespace) -> int:
     try:
         ip = ipaddress.ip_address(args.ip)
     except ValueError:
-        print(f"无效的 IPv4 地址：{args.ip}")
+        print(f"Invalid IPv4 address: {args.ip}")
         return 2
     if ip.version != 4:
-        print("--ip 必须是 IPv4 地址。")
+        print("--ip must be an IPv4 address.")
         return 2
     if args.car_ip:
         try:
             if ipaddress.ip_address(args.car_ip).version != 4:
                 raise ValueError
         except ValueError:
-            print("--car-ip 必须是 IPv4 地址。")
+            print("--car-ip must be an IPv4 address.")
             return 2
     if args.dns_bind:
         try:
             if ipaddress.ip_address(args.dns_bind).version != 4:
                 raise ValueError
         except ValueError:
-            print("--dns-bind 必须是 IPv4 地址。")
+            print("--dns-bind must be an IPv4 address.")
             return 2
 
     env = dict(os.environ)
@@ -194,7 +194,7 @@ def start(args: argparse.Namespace) -> int:
     })
     mitmdump = _mitmdump()
     if not Path(mitmdump).is_file() and shutil.which(mitmdump) is None:
-        print("找不到 mitmdump；请先在当前 Python 虚拟环境安装 app/requirements.txt。")
+        print("Cannot find mitmdump; please install app/requirements.txt in current Python virtual environment first.")
         return 2
 
     commands = {
@@ -215,9 +215,9 @@ def start(args: argparse.Namespace) -> int:
         existing = state.get(service)
         if isinstance(existing, dict) and _managed_process(service, existing):
             if existing.get("argv") == argv:
-                print(f"{service}: 已运行 (pid {existing['pid']})")
+                print(f"{service}: already running (pid {existing['pid']})")
                 continue
-            print(f"{service}: 配置变化，正在重启 (pid {existing['pid']})")
+            print(f"{service}: config changed, restarting (pid {existing['pid']})")
             if not _stop_process(service, existing):
                 failures += 1
                 continue
@@ -226,14 +226,14 @@ def start(args: argparse.Namespace) -> int:
 
         port = {"mitm": args.https_port, "panel": args.dashboard_port}.get(service)
         if port and _tcp_open(port):
-            print(f"{service}: 端口 {port} 已被其他进程占用，未启动")
+            print(f"{service}: port {port} occupied by another process, not started")
             failures += 1
             continue
 
         try:
             entry, process = _spawn(service, argv, env)
         except OSError as exc:
-            print(f"{service}: 启动失败：{exc}")
+            print(f"{service}: start failed：{exc}")
             failures += 1
             continue
         state[service] = entry
@@ -244,11 +244,11 @@ def start(args: argparse.Namespace) -> int:
             ready = _managed_process(service, entry)
         else:
             ready = _wait_for_port(port, process)
-        print(f"{service}: {'已启动' if ready else '启动失败'} (pid {entry['pid']})")
+        print(f"{service}: {'started' if ready else 'start failed'} (pid {entry['pid']})")
         if not ready:
-            print(f"{service} 日志尾部:\n{_log_tail(service)}")
+            print(f"{service} log tail:\n{_log_tail(service)}")
             if port:
-                print(f"{service} 端口诊断:\n{_port_owner(port)}")
+                print(f"{service} port diagnostics:\n{_port_owner(port)}")
             failures += 1
 
     return 1 if failures else 0
@@ -261,9 +261,9 @@ def status(args: argparse.Namespace) -> int:
         entry = state.get(service)
         managed = isinstance(entry, dict) and _managed_process(service, entry)
         if service == "dns":
-            detail = f"UDP/{port} 进程运行 (pid {entry['pid']})" if managed else f"UDP/{port} 未运行"
+            detail = f"UDP/{port} process running (pid {entry['pid']})" if managed else f"UDP/{port} not running"
         else:
-            detail = f"端口 {port} {'监听中' if _tcp_open(port) else '未监听'}"
+            detail = f"port {port} {'listening' if _tcp_open(port) else 'not listening'}"
             if managed:
                 detail += f"，pid {entry['pid']}"
         print(f"{service}: {detail}")
@@ -279,11 +279,11 @@ def stop(_args: argparse.Namespace) -> int:
             continue
         if not _managed_process(service, entry):
             state.pop(service, None)
-            print(f"{service}: 未发现匹配的托管进程，已清理过期记录")
+            print(f"{service}: no matching managed process found, cleaned expired records")
             continue
         if _stop_process(service, entry):
             state.pop(service, None)
-            print(f"{service}: 已停止")
+            print(f"{service}: stopped")
         else:
             failed = True
     _write_state(state)
@@ -291,31 +291,36 @@ def stop(_args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="macOS/Linux 热点模式服务管理")
+    ap = argparse.ArgumentParser(description="macOS/Linux hotspot mode service management")
     sub = ap.add_subparsers(dest="action", required=True)
-    start_parser = sub.add_parser("start", help="启动代理、DNS 和看板")
-    start_parser.add_argument("--ip", required=True, help="本机连接热点的 IPv4 地址")
-    start_parser.add_argument("--dns-bind", help="DNS 监听地址，默认与 --ip 相同")
-    start_parser.add_argument("--car-ip", help="车机固定 IPv4 地址，用于看板在线检测")
-    start_parser.add_argument("--car-mac", help="车机 MAC 地址，用于看板显示")
+    start_parser = sub.add_parser("start", help="start proxy, DNS and dashboard")
+    start_parser.add_argument("--ip", required=True, help="IPv4 address of localhost hotspot interface")
+    start_parser.add_argument("--dns-bind", help="DNS listening address, default same as --ip")
+    start_parser.add_argument("--car-ip", help="vehicle fixed IPv4 address, used for dashboard online detection")
+    start_parser.add_argument("--car-mac", help="vehicle MAC address, used for dashboard display")
     start_parser.add_argument("--https-port", type=int, default=443)
     start_parser.add_argument("--dns-port", type=int, default=53)
     start_parser.add_argument("--dashboard-port", type=int, default=8900)
     start_parser.set_defaults(func=start)
 
-    status_parser = sub.add_parser("status", help="查看服务进程和端口")
+    status_parser = sub.add_parser("status", help="View service processes and ports")
     status_parser.add_argument("--https-port", type=int, default=443)
     status_parser.add_argument("--dns-port", type=int, default=53)
     status_parser.add_argument("--dashboard-port", type=int, default=8900)
     status_parser.set_defaults(func=status)
-    stop_parser = sub.add_parser("stop", help="停止本工具启动的服务进程")
+    stop_parser = sub.add_parser("stop", help="stop service processes started by this tool")
     stop_parser.set_defaults(func=stop)
     args = ap.parse_args()
     if os.name == "nt":
-        print("Windows 请继续使用 start_hotspot.ps1、stop_hotspot.ps1 和 start_hotspot.ps1 -Status。")
+        print("On Windows, continue using start_hotspot.ps1, stop_hotspot.ps1 and start_hotspot.ps1 -Status.")
         return 2
     return args.func(args)
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+
+
+

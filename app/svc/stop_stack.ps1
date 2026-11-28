@@ -1,6 +1,6 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 <#
-stop_stack.ps1 — 停掉常驻栈（stack.py + dns + reverse + proxy + web）
+stop_stack.ps1 — Stop persistent stack (stack.py + dns + reverse + proxy + web)
 
   .\svc\stop_stack.ps1
 #>
@@ -19,3 +19,8 @@ foreach ($port in 4567, 8080, 8899) {
     try { $c = New-Object System.Net.Sockets.TcpClient; $alive = $c.ConnectAsync('127.0.0.1', $port).Wait(400); $c.Dispose() } catch { }
     Write-Host ("{0}: {1}" -f $port, $(if ($alive) { 'still open' } else { 'closed' }))
 }
+
+
+
+
+

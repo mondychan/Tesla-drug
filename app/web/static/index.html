@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FSD 车机 / mitmproxy 看板</title>
+<title>FSD Vehicle / mitmproxy Dashboard</title>
 <style>
   :root{
     --bg:#0b0f14; --panel:#121a23; --panel2:#0f161e; --line:#1f2c39; --text:#dbe6f0;
@@ -68,12 +68,12 @@
 </head>
 <body>
 <header>
-  <h1>FSD 车机 / mitmproxy 看板</h1>
+  <h1>FSD Vehicle / mitmproxy Dashboard</h1>
   <div class="pills">
     <span class="pill"><span id="p-rev" class="dot off"></span>reverse 4567</span>
     <span class="pill"><span id="p-pxy" class="dot off"></span>proxy 8080</span>
-    <span class="pill"><span id="p-hs" class="dot off"></span>热点</span>
-    <span class="pill"><span id="p-car" class="dot off"></span>车机</span>
+    <span class="pill"><span id="p-hs" class="dot off"></span>Hotspot</span>
+    <span class="pill"><span id="p-car" class="dot off"></span>Vehicle</span>
     <span class="pill" id="clock">--:--:--</span>
   </div>
 </header>
@@ -81,45 +81,45 @@
 <main>
   <section class="grid cards">
     <div class="panel">
-      <h2>命中次数</h2>
+      <h2>Hit次数</h2>
       <div class="big" id="kpi-hits">0</div>
-      <div class="sub" id="kpi-hits-sub">最近命中 --</div>
+      <div class="sub" id="kpi-hits-sub">RecentHit --</div>
       <div class="row" style="margin-top:10px">
         <button class="primary" onclick="act('/api/selftest','POST').then(r=>r.ok&&toast('自测通过：'+r.via+' '+r.bytes+'B','ok'))">测试一次</button>
-        <button class="ghost" onclick="act('/api/logs/clear','POST')">清空日志</button>
+        <button class="ghost" onclick="act('/api/logs/clear','POST')">清空Log</button>
       </div>
     </div>
 
     <div class="panel">
       <h2>mitmproxy</h2>
       <div class="row" style="justify-content:space-between">
-        <div><div class="big" id="kpi-flow">0</div><div class="sub">累计流量记录（FLOW）</div></div>
+        <div><div class="big" id="kpi-flow">0</div><div class="sub">累计TrafficRecords（FLOW）</div></div>
       </div>
       <div class="row" style="margin-top:10px">
-        <button id="btn-rev" class="primary" onclick="toggle('reverse')">启动 reverse</button>
-        <button id="btn-pxy" class="primary" onclick="toggle('proxy')">启动 proxy</button>
+        <button id="btn-rev" class="primary" onclick="toggle('reverse')">Start reverse</button>
+        <button id="btn-pxy" class="primary" onclick="toggle('proxy')">Start proxy</button>
       </div>
       <div class="sub" id="upstream" style="margin-top:8px"></div>
     </div>
 
     <div class="panel">
-      <h2>车机连接</h2>
+      <h2>VehicleConnection</h2>
       <div class="big" id="car-ip">未发现</div>
-      <div class="sub" id="car-meta">等车机把流量发过来</div>
+      <div class="sub" id="car-meta">等Vehicle把Traffic发过来</div>
       <div class="kv" style="margin-top:10px">
         <div>MAC</div><div id="car-mac">-</div>
-        <div>命中/流量</div><div id="car-count">0 / 0</div>
+        <div>Hit/Traffic</div><div id="car-count">0 / 0</div>
         <div>最后活动</div><div id="car-last">-</div>
       </div>
     </div>
 
     <div class="panel">
-      <h2>热点（移动热点）</h2>
+      <h2>Hotspot（移动Hotspot）</h2>
       <div class="big" id="hs-state">unknown</div>
       <div class="sub" id="hs-ssid">-</div>
       <div class="row" style="margin-top:10px">
-        <button class="primary" onclick="act('/api/hotspot/start','POST',true)">开热点</button>
-        <button class="danger" onclick="act('/api/hotspot/stop','POST',true)">关热点</button>
+        <button class="primary" onclick="act('/api/hotspot/start','POST',true)">开Hotspot</button>
+        <button class="danger" onclick="act('/api/hotspot/stop','POST',true)">关Hotspot</button>
       </div>
       <div class="sub" id="hs-clients" style="margin-top:8px">客户端 -</div>
     </div>
@@ -127,11 +127,11 @@
 
   <section class="grid two">
     <div class="panel">
-      <h2>最近命中 /feature_configuration</h2>
+      <h2>RecentHit /feature_configuration</h2>
       <table>
         <colgroup><col style="width:74px"><col style="width:52px"><col><col style="width:74px"><col style="width:150px"></colgroup>
         <thead><tr><th>时间</th><th>方法</th><th>URL</th><th>字节</th><th>客户端</th></tr></thead>
-        <tbody id="hits-body"><tr><td colspan="5" class="empty">还没有命中。车机重启后 5–10 分钟内应出现第一次。</td></tr></tbody>
+        <tbody id="hits-body"><tr><td colspan="5" class="empty">还没有Hit。Vehicle重启后 5–10 分钟内应出现第一次。</td></tr></tbody>
       </table>
       <div class="hint" id="hits-hint"></div>
     </div>
@@ -144,7 +144,7 @@
         <div>Content-Type</div><div>application/json</div>
       </div>
       <pre id="resp-body" style="margin-top:10px">-</pre>
-      <h2 style="margin-top:14px">车机最近一条原始请求（先看到，再回包）</h2>
+      <h2 style="margin-top:14px">VehicleRecent一条原始请求（先看到，再回包）</h2>
       <div class="kv">
         <div>方法 / VIN</div><div><span id="lq-method">-</span> <span id="lq-vin" class="sub"></span></div>
         <div>请求体</div><div><span id="lq-bytes">-</span> <span id="lq-md5" class="sub"></span></div>
@@ -167,15 +167,15 @@
   </section>
 
   <section class="panel" style="margin-top:14px">
-    <h2>最近流量（只看起来的请求，不包含被 ignore-hosts 放行的三台域名）</h2>
+    <h2>RecentTraffic（只看起来的请求，不包含被 ignore-hosts 放行的三台域名）</h2>
     <table>
       <colgroup><col style="width:74px"><col style="width:52px"><col><col style="width:90px"><col style="width:150px"></colgroup>
       <thead><tr><th>时间</th><th>方法</th><th>URL</th><th>类型</th><th>客户端</th></tr></thead>
-      <tbody id="flows-body"><tr><td colspan="5" class="empty">暂无记录</td></tr></tbody>
+      <tbody id="flows-body"><tr><td colspan="5" class="empty">暂无Records</td></tr></tbody>
     </table>
     <div class="hint">
       ignore-hosts：<code id="ignore-hosts">-</code><br>
-      车机侧把 <code>mothership.vn.teslamotors.com</code> 解析到本机（或设 HTTP 代理到本机）后，反向/代理任一实例在跑就会被拦到。
+      Vehicle侧把 <code>mothership.vn.teslamotors.com</code> 解析到本机（或设 HTTP 代理到本机）后，反向/代理任一实例在跑就会被拦到。
     </div>
   </section>
 </main>
@@ -229,9 +229,9 @@ function render(s){
   const rev = s.mitm.reverse, pxy = s.mitm.proxy;
   $('p-rev').className = 'dot ' + (rev.running ? 'on' : 'off');
   $('p-pxy').className = 'dot ' + (pxy.running ? 'on' : 'off');
-  $('btn-rev').textContent = rev.running ? '停止 reverse' : '启动 reverse';
+  $('btn-rev').textContent = rev.running ? 'Stop reverse' : 'Start reverse';
   $('btn-rev').className = rev.running ? 'danger' : 'primary';
-  $('btn-pxy').textContent = pxy.running ? '停止 proxy' : '启动 proxy';
+  $('btn-pxy').textContent = pxy.running ? 'Stop proxy' : 'Start proxy';
   $('btn-pxy').className = pxy.running ? 'danger' : 'primary';
   $('upstream').textContent = rev.running
       ? `4567 → 上游 ${rev.upstream || '?'}${rev.pid ? ' · pid ' + rev.pid : ''}`
@@ -242,7 +242,7 @@ function render(s){
   $('p-hs').className = 'dot ' + (hsOn ? 'on' : (hs.error ? 'warn' : 'off'));
   $('hs-state').textContent = hs.state || 'unknown';
   $('hs-state').style.color = hsOn ? 'var(--green)' : 'var(--muted)';
-  $('hs-ssid').textContent = hs.ssid ? 'SSID ' + hs.ssid : (hs.error || '无热点信息');
+  $('hs-ssid').textContent = hs.ssid ? 'SSID ' + hs.ssid : (hs.error || '无Hotspot信息');
   const clients = hs.clients || [];
   $('hs-clients').textContent = clients.length
       ? '客户端：' + clients.map(c => (c.name || c.mac || '?') + (c.ip ? ` (${c.ip})` : '')).join('、')
@@ -253,8 +253,8 @@ function render(s){
   $('car-ip').textContent = car ? car.ip : '未发现';
   $('car-ip').style.color = car ? 'var(--text)' : 'var(--muted)';
   $('car-meta').textContent = car
-      ? `${car.online ? '在线 (ping 通)' : '日志里出现过，当前 ping 不通'} · 来源 ${car.source}`
-      : '等车机把流量发过来';
+      ? `${car.online ? 'Online (ping 通)' : 'Log里出现过，当前 ping 不通'} · 来源 ${car.source}`
+      : '等Vehicle把Traffic发过来';
   $('car-mac').textContent = (car && car.mac) || '-';
   $('car-count').textContent = car ? `${car.hits || 0} / ${car.flows || 0}` : '0 / 0';
   $('car-last').textContent = car && car.last_seen_ago != null ? fmtAgo(car.last_seen_ago) : (car && car.last_seen) || '-';
@@ -262,7 +262,7 @@ function render(s){
   const st = s.stats || {};
   $('kpi-hits').textContent = st.hits || 0;
   $('kpi-hits').style.color = (st.hits || 0) > 0 ? 'var(--green)' : 'var(--text)';
-  $('kpi-hits-sub').textContent = st.last_hit ? ('最近命中 ' + st.last_hit.slice(11, 19)) : '最近命中 --';
+  $('kpi-hits-sub').textContent = st.last_hit ? ('RecentHit ' + st.last_hit.slice(11, 19)) : 'RecentHit --';
   $('kpi-flow').textContent = st.flows || 0;
 
   const hits = s.hits || [];
@@ -274,7 +274,7 @@ function render(s){
       <td>${esc(h.bytes ?? '')}</td>
       <td title="${esc(h.user_agent || '')}">${esc(h.client || '')}</td>
     </tr>`).join('')
-    : '<tr><td colspan="5" class="empty">还没有命中。车机重启后 5–10 分钟内应出现第一次。</td></tr>';
+    : '<tr><td colspan="5" class="empty">还没有Hit。Vehicle重启后 5–10 分钟内应出现第一次。</td></tr>';
 
   $('hits-hint').innerHTML = (st.by_host && Object.keys(st.by_host).length)
       ? '按 Host 统计：' + Object.entries(st.by_host).map(([k, v]) => `<code>${esc(k)}</code>×${v}`).join(' · ')
@@ -289,10 +289,10 @@ function render(s){
       <td><span class="tag ${f.kind === 'NEAR_MISS' ? 'near' : 'flow'}">${esc(f.kind || 'FLOW')}</span></td>
       <td>${esc(f.client || '')}</td>
     </tr>`).join('')
-    : '<tr><td colspan="5" class="empty">暂无记录（FLOW 需要以 FSD_MOCK_LOG_ALL=1 启动，网页启动时默认开启）</td></tr>';
+    : '<tr><td colspan="5" class="empty">暂无Records（FLOW 需要以 FSD_MOCK_LOG_ALL=1 Start，网页Start时默认开启）</td></tr>';
 
   const m = s.mode || 'reply';
-  $('mode-name').textContent = m === 'observe' ? 'observe（只记录）' : 'reply（记录后回包）';
+  $('mode-name').textContent = m === 'observe' ? 'observe（只Records）' : 'reply（Records后回包）';
   $('mode-name').style.color = m === 'observe' ? 'var(--amber)' : 'var(--green)';
   const lq = s.last_request;
   if (lq) {
@@ -323,7 +323,7 @@ function render(s){
   $('ignore-hosts').textContent = s.ignore_hosts || '-';
 
   const primary = (s.local_ips || [])[0];
-  if (primary) document.title = `FSD 看板 · ${st.hits || 0} 命中 · ${primary}`;
+  if (primary) document.title = `FSD Dashboard · ${st.hits || 0} Hit · ${primary}`;
 }
 
 async function tick(){
@@ -352,7 +352,7 @@ async function setMode(mode){
   try{
     const r = await fetch('/api/mode', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({mode})});
     const j = await r.json();
-    if (j.ok) toast(mode === 'observe' ? '已切到仅观察：只记录、不回包' : '已切回应答模式', 'ok');
+    if (j.ok) toast(mode === 'observe' ? '已切到仅观察：只Records、不回包' : '已切回应答模式', 'ok');
     else toast(j.error || '切换失败', 'err');
     tick();
   }catch(e){ toast('失败: ' + e, 'err'); }
@@ -372,3 +372,4 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 </body>
 </html>
+

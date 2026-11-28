@@ -1,11 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-r"""fsd_panel.py — FSD 拦截实况看板（纯服务端渲染，无 JavaScript，默认 127.0.0.1:8900）
+r"""fsd_panel.py — FSD intercept live dashboard (pure server-side rendering, no JavaScript, default 127.0.0.1:8900)
 
-设计要点：
-  * 页面不含任何 <script>：老浏览器（IE/旧 Edge）不会弹"脚本错误"对话框
-  * 用 <meta http-equiv="refresh" content="2"> 自动刷新，2 秒一次
-  * 只读 logs\ 下的证据文件，不改任何配置
+Design points:
+  * Page contains no <script>: old browsers (IE/old Edge) will not show "script errors" dialogs
+  * Uses <meta http-equiv="refresh" content="2"> for auto-refresh, once every 2 seconds
+  * Read-only logs\\ evidence files, does not modify any config
 
   python web\fsd_panel.py --port 8900
 """
@@ -33,7 +33,7 @@ HITS = os.path.join(LOGS, "hits.jsonl")
 DNS = os.path.join(LOGS, "dns.jsonl")
 ARP = os.path.join(LOGS, "arp_mitm.log")
 HSLOG = os.path.join(LOGS, "handshake.log")
-CARREC = os.path.join(LOGS, "car_recent.jsonl")   # 车机请求滚动缓存（最多 999 条）
+CARREC = os.path.join(LOGS, "car_recent.jsonl")   # vehicle request rolling cache (max 999 entries)
 CAR_CAP = 999
 PAYLOAD = os.path.join(ROOT, "payload.json")
 CAR_IP = os.environ.get("FSD_CAR_IP", "192.168.199.95")
@@ -48,7 +48,7 @@ def _local_ips() -> set[str]:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.connect(("223.5.5.5", 53))
             ips.add(sock.getsockname()[0])
-    except OSError:
+    except OSerrors:
         pass
     return ips
 
@@ -57,7 +57,7 @@ LOCAL_IPS = {"192.168.199.148", "192.168.137.1"} | _local_ips()
 
 app = Flask(__name__)
 
-# Windows: 子进程不要新开控制台窗口（否则每次刷新都会闪一个cmd黑框）
+# Windows: subprocess should not open new console window (otherwise a cmd black box flashes on every refresh)
 _NO_WIN = 0x08000000 if os.name == "nt" else 0
 _CONN_CACHE = {"ts": 0.0, "rows": []}
 
@@ -83,7 +83,7 @@ def _compact(obj) -> bytes:
 
 
 def _save_payload(data: bytes, source: str = "") -> None:
-    """写 payload.json 前先留一份 .bak，并记一条配置变更历史。"""
+    """Before writing payload.json, keep a .bak copy and record a config change history entry."""
     prev_md5 = ""
     try:
         with open(PAYLOAD, "rb") as src:
@@ -91,7 +91,7 @@ def _save_payload(data: bytes, source: str = "") -> None:
         prev_md5 = hashlib.md5(prev).hexdigest()
         with open(PAYLOAD + ".bak", "wb") as dst:
             dst.write(prev)
-    except OSError:
+    except OSerrors:
         pass
     with open(PAYLOAD, "wb") as fh:
         fh.write(data)
@@ -103,7 +103,7 @@ def _save_payload(data: bytes, source: str = "") -> None:
                "prev_md5": prev_md5}
         with open(os.path.join(LOGS, "config_history.jsonl"), "a", encoding="utf-8") as fh:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    except (OSError, ValueError):
+    except (OSerrors, Valueerrors):
         pass
 
 
@@ -117,7 +117,7 @@ def log_config_change(md5: str, tag: str) -> None:
         with open(os.path.join(LOGS, "config_history.jsonl"), "a", encoding="utf-8") as fh:
             fh.write(json.dumps({"ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
                                  "source": tag, "prev_md5": md5}, ensure_ascii=False) + "\n")
-    except OSError:
+    except OSerrors:
         pass
 
 
@@ -171,16 +171,16 @@ def config_page():
         try:
             data = _compact(obj)
             if len(data) > 8192:
-                raise ValueError("载荷过大")
+                raise Valueerrors("payload too large")
             stale = bool(rev) and rev != _payload_info()["md5"]
             _save_payload(data, source="config")
-            msg = "<span class='ok'>已保存并生效</span>：%d 字节 / md5 %s" % (len(data), hashlib.md5(data).hexdigest())
+            msg = "<span class='ok'>Saved and effective</span>：%d bytes / md5 %s" % (len(data), hashlib.md5(data).hexdigest())
             if stale:
-                msg += ("<div class='meta'><span class='bad'>⚠ 提交的页面已过期</span>："
-                        "打开页面后文件被别的操作改过，本次保存以页面内容为准，旧内容已存入 payload.json.bak</div>")
+                msg += ("<div class='meta'><span class='bad'>⚠ Submitted page expired</span>："
+                        "File was modified by another operation after page opened, this save uses page content, old content saved to payload.json.bak</div>")
                 log_config_change(rev, "config-stale")
         except Exception as exc:  # noqa: BLE001
-            msg = "<span class='bad'>保存失败：%s</span>" % html.escape(str(exc))
+            msg = "<span class='bad'>Save failed: %s</span>" % html.escape(str(exc))
 
     info = _payload_info()
     rows = []
@@ -190,24 +190,24 @@ def config_page():
                     "<input type='hidden' name='name' value='%s'></td></tr>" % (
                         html.escape(k), html.escape(val), html.escape(k)))
     for _ in range(2):
-        rows.append("<tr><td><input type='text' name='new_name' placeholder='新字段名'></td>"
-                    "<td><input type='text' name='new_value' placeholder='true / false / 字符串'></td></tr>")
+        rows.append("<tr><td><input type='text' name='new_name' placeholder='new field name'></td>"
+                    "<td><input type='text' name='new_value' placeholder='true / false / string'></td></tr>")
     match = (info["bytes"] == CANON_BYTES and info["md5"] == CANON_MD5)
-    badge = ("<span class='ok'>与官方 282B 一致</span>" if match
-             else "<span class='bad'>非官方载荷（%d 字节 / %s）</span>" % (info["bytes"], info["md5"]))
+    badge = ("<span class='ok'>Matches official 282B</span>" if match
+             else "<span class='bad'>Non-official payload (%d bytes / %s）</span>" % (info["bytes"], info["md5"]))
     return Response(
         "<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
-        "<meta http-equiv='X-UA-Compatible' content='IE=edge'><title>填写配置</title>"
+        "<meta http-equiv='X-UA-Compatible' content='IE=edge'><title>Edit config</title>"
         "<style>" + FIELD_CSS + "</style></head><body><div class='wrap'>"
-        "<h1>填写下发配置</h1>"
-        "<div class='meta'>当前：%d 字节 / md5 <code>%s</code> / %d 个字段 —— %s</div>%s"
+        "<h1>Edit delivery config</h1>"
+        "<div class='meta'>Current: %d bytes / md5 <code>%s</code> / %d fields -- %s</div>%s"
         "<form method='post'><input type='hidden' name='_rev' value='%s'><table>"
-        "<thead><tr><th style='width:42%%'>字段名</th><th>值</th></tr></thead>"
+        "<thead><tr><th style='width:42%%'>field name</th><th>value</th></tr></thead>"
         "<tbody>%s</tbody></table>"
-        "<button type='submit'>保存并下发</button></form>"
-        "<div class='meta'>值填 <code>true</code>/<code>false</code> 会按布尔发送，其它按字符串；"
-        "保存后 <code>fsd_mock</code> 热加载，车机下一次请求即用新配置。</div>"
-        "<div class='meta'><a href='/'>← 返回看板</a>　<a href='/payload'>JSON 原文编辑</a></div>"
+        "<button type='submit'>Save and deliver</button></form>"
+        "<div class='meta'>Values <code>true</code>/<code>false</code> sent as boolean, others as string;"
+        "After save, <code>fsd_mock</code> hot-reloads, vehicle uses new config on next request.</div>"
+        "<div class='meta'><a href='/'>← Return to dashboard</a>　<a href='/payload'>JSON raw editing</a></div>"
         "</div></body></html>" % (
             info["bytes"], info["md5"], info["fields"], badge, msg, info["md5"], "".join(rows)),
         mimetype="text/html; charset=utf-8")
@@ -220,31 +220,31 @@ def payload_page():
         try:
             obj = json.loads(raw)
             if not isinstance(obj, dict):
-                raise ValueError("顶层必须是 JSON 对象")
+                raise Valueerrors("Top level must be JSON object")
             data = _compact(obj)
             if len(data) > 8192:
-                raise ValueError("载荷过大")
+                raise Valueerrors("payload too large")
             _save_payload(data, source="payload")
-            msg = "<span class='ok'>已保存</span>：%d 字节 / md5 %s" % (len(data), hashlib.md5(data).hexdigest())
+            msg = "<span class='ok'>Saved</span>：%d bytes / md5 %s" % (len(data), hashlib.md5(data).hexdigest())
         except Exception as exc:  # noqa: BLE001
-            msg = "<span class='bad'>保存失败：" + html.escape(str(exc)) + "</span>"
+            msg = "<span class='bad'>Save failed: " + html.escape(str(exc)) + "</span>"
 
     info = _payload_info()
     pretty = json.dumps(info["json"], ensure_ascii=False, indent=2)
     match = (info["bytes"] == CANON_BYTES and info["md5"] == CANON_MD5)
-    badge = "<span class='ok'>与官方 282B 载荷一致</span>" if match else \
-            "<span class='bad'>与官方 282B 不一致（%d 字节 / %s）</span>" % (info["bytes"], info["md5"])
+    badge = "<span class='ok'>Matches official 282B payload</span>" if match else \
+            "<span class='bad'>Does not match official 282B (%d bytes / %s）</span>" % (info["bytes"], info["md5"])
     return Response(
         "<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
         "<meta http-equiv='X-UA-Compatible' content='IE=edge'>"
-        "<title>下发字段编辑</title><style>" + FORM_CSS + "</style></head><body><div class='wrap'>"
-        "<h1>下发字段（payload.json）</h1>"
-        "<div class='meta'>当前：%d 字节 / md5 <code>%s</code> / 字段 %d 个 —— %s</div>%s"
+        "<title>Delivery fields editing</title><style>" + FORM_CSS + "</style></head><body><div class='wrap'>"
+        "<h1>Delivery fields (payload.json)</h1>"
+        "<div class='meta'>Current: %d bytes / md5 <code>%s</code> / fields %d -- %s</div>%s"
         "<form method='post'><textarea name='json'>%s</textarea>"
-        "<div class='meta'>保存时自动压成单行 compact JSON（键顺序保持你在文本里的顺序，md5 会随顺序变）</div>"
-        "<button type='submit'>保存并生效</button>"
-        "<a href='/'>返回看板</a></form>"
-        "<div class='meta'>生效方式：fsd_mock 热加载，车机下一次请求即用新载荷；不需要重启任何进程。</div>"
+        "<div class='meta'>Auto-compress to single-line compact JSON on save (key order maintained as in text, md5 changes with order)</div>"
+        "<button type='submit'>Save and take effect</button>"
+        "<a href='/'>Return to dashboard</a></form>"
+        "<div class='meta'>Effect method: fsd_mock hot-reloads, vehicle uses new payload on next request; no need to restart any process.</div>"
         "</div></body></html>" % (
             info["bytes"], info["md5"], info["fields"], badge, msg, html.escape(pretty)),
         mimetype="text/html; charset=utf-8")
@@ -253,16 +253,16 @@ def payload_page():
 def _tail(path: str, n: int = 5000) -> list:
     rows = []
     try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
+        with open(path, encoding="utf-8", errorss="replace") as fh:
             for line in fh:
                 line = line.strip()
                 if not line:
                     continue
                 try:
                     rows.append(json.loads(line))
-                except json.JSONDecodeError:
+                except json.JSONDecodeerrors:
                     continue
-    except OSError:
+    except OSerrors:
         return []
     return rows[-n:]
 
@@ -274,7 +274,7 @@ def _payload_info() -> dict:
         obj = json.loads(raw.decode("utf-8"))
         return {"bytes": len(raw), "md5": hashlib.md5(raw).hexdigest(),
                 "fields": len(obj), "json": obj}
-    except (OSError, ValueError):
+    except (OSerrors, Valueerrors):
         return {"bytes": 0, "md5": "-", "fields": 0, "json": {}}
 
 
@@ -325,9 +325,9 @@ def _tcp_conns() -> list:
 
 
 def _arp_stats() -> dict:
-    stats = {"poison": 0, "dns": 0, "redirect": 0, "fwd_l2": 0, "rst": 0, "error": 0}
+    stats = {"poison": 0, "dns": 0, "redirect": 0, "fwd_l2": 0, "rst": 0, "errors": 0}
     try:
-        with open(ARP, encoding="utf-8", errors="replace") as fh:
+        with open(ARP, encoding="utf-8", errorss="replace") as fh:
             for line in fh:
                 if "stats {" not in line:
                     continue
@@ -336,12 +336,12 @@ def _arp_stats() -> dict:
                     continue
                 try:
                     d = json.loads(m.group(1).replace("'", '"'))
-                except json.JSONDecodeError:
+                except json.JSONDecodeerrors:
                     continue
                 for k in stats:
                     if isinstance(d.get(k), int):
                         stats[k] = d[k]
-    except OSError:
+    except OSerrors:
         pass
     return stats
 
@@ -350,7 +350,7 @@ _PING_CACHE = {"ts": 0.0, "ok": False}
 
 
 def _l2_alive(ip: str) -> bool:
-    """车机在二层是否可达（ping 一次，缓存 10 秒；子进程不开窗口）。"""
+    """Whether vehicle is reachable at layer 2 (ping once, cache 10 seconds; subprocess no window)."""
     now = time.time()
     if now - _PING_CACHE["ts"] < 10:
         return _PING_CACHE["ok"]
@@ -373,18 +373,18 @@ def _l2_alive(ip: str) -> bool:
     return ok
 
 def _maintain_car_recent() -> None:
-    """把 hits.jsonl 里车机来源的请求回写到滚动文件，最多保留 999 条。"""
+    """Write vehicle-sourced requests from hits.jsonl to rolling file, keep max 999 entries."""
     try:
         if os.path.exists(CARREC) and os.path.getmtime(HITS) <= os.path.getmtime(CARREC):
             return
         rows = []
-        with open(HITS, encoding="utf-8", errors="replace") as fh:
+        with open(HITS, encoding="utf-8", errorss="replace") as fh:
             for line in fh:
                 if '"client": "192.168.' in line:
                     rows.append(line if line.endswith("\n") else line + "\n")
         with open(CARREC, "w", encoding="utf-8") as fh:
             fh.writelines(rows[-CAR_CAP:])
-    except OSError:
+    except OSerrors:
         pass
 
 
@@ -397,13 +397,13 @@ def _handshake_rows(n: int = 8) -> list:
         try:
             dt = datetime.strptime(ts[:19], "%Y-%m-%dT%H:%M:%S")
             age = int((datetime.now() - dt).total_seconds())
-        except ValueError:
+        except Valueerrors:
             pass
         out.append({"ts": ts, "age": age, "event": r.get("event"),
                     "client": r.get("client"), "sni": r.get("sni"),
                     "tls": r.get("tls"), "cipher": r.get("cipher"),
                     "first_request": r.get("first_request"),
-                    "error": r.get("error")})
+                    "errors": r.get("errors")})
     return out
 
 def car_state(hits: list, dns: list) -> dict:
@@ -415,7 +415,7 @@ def car_state(hits: list, dns: list) -> dict:
             s = (r.get("ts") or "")[:19]
             try:
                 d = datetime.strptime(s, "%Y-%m-%dT%H:%M:%S")
-            except ValueError:
+            except Valueerrors:
                 continue
             if best is None or d > best:
                 best = d
@@ -442,7 +442,7 @@ def _hit_age(intercepts: list) -> int | None:
     try:
         dt = datetime.strptime((intercepts[-1].get("ts") or "")[:19], "%Y-%m-%dT%H:%M:%S")
         return int((datetime.now() - dt).total_seconds())
-    except ValueError:
+    except Valueerrors:
         return None
 
 
@@ -544,9 +544,9 @@ def esc(v) -> str:
 def render() -> str:
     s = build_state()
     p = s["payload"]
-    hs = "握手：TLS1.3 + HTTP/2 已建立" if s["http2"] else ("握手：TLS 已建立" if s["tls"] else "握手：未建立")
+    hs = "Handshake: TLS1.3 + HTTP/2 Established" if s["http2"] else ("Handshake: TLS Established" if s["tls"] else "Handshake: not Established")
     hs_cls = "ok" if s["tls"] else "dim"
-    lk = ("连接：%d 条 Established" % s["live_conn"]) if s["live_conn"] else "连接：无"
+    lk = ("Connection: %d Established" % s["live_conn"]) if s["live_conn"] else "Connection: None"
     lk_cls = "ok" if s["live_conn"] else "dim"
 
     timeline = []
@@ -557,7 +557,7 @@ def render() -> str:
         if not r.get("bytes"):
             continue
         md5 = r.get("md5")
-        if md5 and md5 == last_md5:      # 内容相同的连续保存只留一条，去掉重复点击噪声
+        if md5 and md5 == last_md5:      # Keep only one consecutive save with same content, remove repeat click noise
             continue
         last_md5 = md5
         timeline.append((r.get("ts") or "", "cfg", r))
@@ -567,7 +567,7 @@ def render() -> str:
     for ts, kind, r in timeline[:20]:
         if kind == "hit":
             int_rows.append(
-                "<tr><td>%s</td><td><span class=\"badge b-hit\">车机取配置</span> %s</td>"
+                "<tr><td>%s</td><td><span class=\"badge b-hit\">vehicle fetch config</span> %s</td>"
                 "<td><code>%s</code></td><td><code>%s</code><br>%s B</td>"
                 "<td class=\"ok\">%s B / %s</td><td><code>%s</code></td><td>%s</td></tr>" % (
                     esc(ts), esc(r.get("method")), esc(r.get("vin")),
@@ -576,15 +576,15 @@ def render() -> str:
                     esc((r.get("md5") or "")[:14]) + "...", esc(r.get("http_version"))))
         else:
             int_rows.append(
-                "<tr><td>%s</td><td><span class=\"badge b-flow\">配置变更</span> %s</td>"
-                "<td>%s 字段</td><td>—</td><td>%s B</td>"
-                "<td><code>%s</code></td><td>本地保存</td></tr>" % (
+                "<tr><td>%s</td><td><span class=\"badge b-flow\">config change</span> %s</td>"
+                "<td>%s fields</td><td>—</td><td>%s B</td>"
+                "<td><code>%s</code></td><td>local save</td></tr>" % (
                     esc(ts), esc(r.get("source")), esc(r.get("fields")),
                     esc(r.get("bytes")), esc((r.get("md5") or "")[:14]) + "..."))
     if not int_rows:
-        int_rows = ["<tr><td colspan=\"7\" class=\"dim\">还没有记录</td></tr>"]
+        int_rows = ["<tr><td colspan=\"7\" class=\"dim\">No records yet</td></tr>"]
 
-    # 最近请求：按「方法+路径（去查询串）」把连续重复项折叠成一条，避免一屏全是 vault_metadata
+    # Recent requests: fold consecutive repeats by "method+path (without query string)" into one entry, avoid screen filled with vault_metadata
     collapsed = []
     for r in s["recent"][-40:]:
         url = r.get("url") or ""
@@ -610,7 +610,7 @@ def render() -> str:
                 esc(c["ts"]), esc(c["method"]), esc(c["path"]), esc(c["query"]),
                 esc(times), cls, esc(c["kind"])))
     if not rec_rows:
-        rec_rows = ["<tr><td colspan=\"5\" class=\"dim\">还没有车机请求</td></tr>"]
+        rec_rows = ["<tr><td colspan=\"5\" class=\"dim\">No vehicle requests yet</td></tr>"]
 
     path_rows = ["<tr><td><code>%s</code></td><td>%d</td></tr>" % (esc(k), v) for k, v in s["paths"]] or \
                 ["<tr><td colspan=\"2\" class=\"dim\">-</td></tr>"]
@@ -621,22 +621,22 @@ def render() -> str:
             esc(r.get("ts")), esc(r.get("source")), esc(r.get("bytes")),
             esc((r.get("md5") or "")[:14]) + "...", esc(r.get("fields"))))
     if not cfg_rows:
-        cfg_rows = ["<tr><td colspan=\"5\" class=\"dim\">还没有配置变更记录</td></tr>"]
+        cfg_rows = ["<tr><td colspan=\"5\" class=\"dim\">No config change records yet</td></tr>"]
 
     a = s["arp"]
     last_int = s["intercepts"][-1]["ts"] if s["intercepts"] else "—"
     cs = s["car_status"]
     cs_card_cls = "ok" if cs["online"] else ("warn" if cs.get("l2") else "bad")
-    cs_label = ("车机状态（在线）" if cs["online"]
-                else ("车机状态（链路可达）" if cs.get("l2") else "车机状态（离线）"))
+    cs_label = ("vehiclestatus（online）" if cs["online"]
+                else ("vehicle status (link reachable)" if cs.get("l2") else "vehicle status (offline)"))
     if cs["online"]:
-        cs_html = '<span class="ok">在线</span> · %d 秒前有请求' % cs["idle"]
+        cs_html = '<span class="ok">online</span> · %d seconds ago had request' % cs["idle"]
     elif cs.get("l2"):
-        cs_html = '<span class="warn">链路可达</span> · 无请求，最后 %s' % (cs["last"] or "无记录")
+        cs_html = '<span class="warn">link reachable</span> · no requests, last %s' % (cs["last"] or "no records")
     else:
-        cs_html = '<span class="bad">离线</span> · 最后活动 %s' % (cs["last"] or "无记录")
+        cs_html = '<span class="bad">offline</span> · last activity %s' % (cs["last"] or "no records")
 
-    # ---- 车机连接 & 握手区块 ----
+    # ---- Vehicle connection & handshake section ----
     hs_list = s["handshakes"]
     car_conns = s["car_conns"]
     last_hs = None
@@ -645,22 +645,22 @@ def render() -> str:
             last_hs = h
             break
     hs_live = bool(last_hs and last_hs["age"] is not None and last_hs["age"] <= 3)
-    hs_age_txt = ("%d 秒前" % last_hs["age"]) if (last_hs and last_hs["age"] is not None) else "无记录"
+    hs_age_txt = ("%d seconds ago" % last_hs["age"]) if (last_hs and last_hs["age"] is not None) else "no records"
     hs_time = (last_hs["ts"][11:19] if last_hs and last_hs.get("ts") else "—")
-    conn_txt = ("已连接 · %d 条 Established" % len(car_conns)) if car_conns else "无活动连接"
+    conn_txt = ("Connected · %d Established" % len(car_conns)) if car_conns else "No active connections"
     conn_cls = "ok" if car_conns else "dim"
-    live_txt = ("有 · %s" % hs_age_txt) if hs_live else "无"
+    live_txt = ("Yes · %s" % hs_age_txt) if hs_live else "None"
     live_cls = "ok" if hs_live else "dim"
 
     hs_rows = []
     for h in reversed(hs_list[-8:]):
         ev = h["event"] or ""
         if ev == "handshake_ok":
-            badge = "<span class=\"badge b-hit\">握手成功</span>"
+            badge = "<span class=\"badge b-hit\">handshakesuccess</span>"
             detail = "%s / %s" % (esc(h["tls"] or "-"), esc(h["cipher"] or "-"))
         elif ev == "handshake_failed":
-            badge = "<span class=\"badge\" style=\"color:#f85149;border-color:#f85149\">握手失败</span>"
-            detail = esc(h["error"] or "-")
+            badge = "<span class=\"badge\" style=\"color:#f85149;border-color:#f85149\">handshakefailed</span>"
+            detail = esc(h["errors"] or "-")
         else:
             badge = "<span class=\"badge b-flow\">ClientHello</span>"
             detail = esc(h["sni"] or "-")
@@ -670,32 +670,32 @@ def render() -> str:
                 esc((h["ts"] or "")[11:19]), badge, esc((h["client"] or "")[:22]),
                 esc(h["sni"] or "-"), esc(h["first_request"] or "-"), detail))
     if not hs_rows:
-        hs_rows = ["<tr><td colspan=\"6\" class=\"dim\">还没有握手记录（车机尚未发起连接）</td></tr>"]
+        hs_rows = ["<tr><td colspan=\"6\" class=\"dim\">No handshake records yet (vehicle has not initiated connection)</td></tr>"]
 
     hs_html = (
-        "<section><h2>车机连接 &amp; 握手（页面每 2 秒刷新，绿色=最近 3 秒内的握手）</h2>"
+        "<section><h2>Vehicle connection &amp; handshake (page refreshes every 2 seconds, green = handshakes in last 3 seconds)</h2>"
         "<div class=\"grid\" style=\"padding:12px 12px 0\">"
-        "<div class=\"card\"><div class=\"k\">连接状态</div><div class=\"v s %s\">%s</div></div>"
-        "<div class=\"card\"><div class=\"k\">最后握手时间</div><div class=\"v s\">%s <span class=\"dim\">（%s）</span></div></div>"
-        "<div class=\"card\"><div class=\"k\">最近 3 秒内握手</div><div class=\"v s %s\">%s</div></div>"
+        "<div class=\"card\"><div class=\"k\">connectionstatus</div><div class=\"v s %s\">%s</div></div>"
+        "<div class=\"card\"><div class=\"k\">last handshake time</div><div class=\"v s\">%s <span class=\"dim\">（%s）</span></div></div>"
+        "<div class=\"card\"><div class=\"k\">handshakes in last 3 seconds</div><div class=\"v s %s\">%s</div></div>"
         "</div>"
-        "<table><thead><tr><th>时间</th><th>事件</th><th>客户端</th><th>SNI</th><th>第一条请求</th><th>TLS / 详情</th></tr></thead>"
+        "<table><thead><tr><th>time</th><th>event</th><th>client</th><th>SNI</th><th>first request</th><th>TLS / details</th></tr></thead>"
         "<tbody>%s</tbody></table></section>" % (
             conn_cls, conn_txt, hs_time, hs_age_txt, live_cls, live_txt, "".join(hs_rows)))
 
-    # ---- 最后下发 + 成功后 20 秒烟花 ----
+    # ---- Last delivery + 20-second fireworks after success ----
     hit_age = s["last_hit_age"]
     if hit_age is None:
         hit_txt = "—"
         hit_cls = "dim"
     elif hit_age < 60:
-        hit_txt = "刚刚（%d 秒前）" % hit_age
+        hit_txt = "just now (%d seconds ago)" % hit_age
         hit_cls = "ok"
     elif hit_age < 3600:
-        hit_txt = "%d 分钟前" % (hit_age // 60)
+        hit_txt = "%d minutes ago" % (hit_age // 60)
         hit_cls = "ok"
     else:
-        hit_txt = "%d 小时前" % (hit_age // 3600)
+        hit_txt = "%d hours ago" % (hit_age // 3600)
         hit_cls = "dim"
 
     fx_overlay = ""
@@ -707,7 +707,7 @@ def render() -> str:
                                 (70, .9), (82, 1.5), (93, .6)))
         fx_overlay = (
             "<div class=\"fx\">"
-            "<div class=\"banner\">🎆 下发成功 🎆</div>"
+            "<div class=\"banner\">🎆 delivery success 🎆</div>"
             "<div class=\"sub\">feature_configuration · %s B · md5 %s…</div>%s</div>" % (
                 esc(s["last_hit_bytes"]), esc((s["last_hit_md5"] or "")[:12]), flames))
 
@@ -715,50 +715,50 @@ def render() -> str:
         "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
         "<meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\">"
         "<meta http-equiv=\"refresh\" content=\"2\">"
-        "<title>FSD 拦截实况</title><style>" + CSS + "</style></head><body>"
-        "<header><h1>FSD 拦截实况</h1>"
+        "<title>FSD intercept live</title><style>" + CSS + "</style></head><body>"
+        "<header><h1>FSD intercept live</h1>"
         "<a href=\"/config\" style=\"color:#1f6feb;font-weight:600;text-decoration:none;"
-        "border:1px solid #1f6feb;padding:3px 10px;border-radius:6px\">填写配置</a>"
+        "border:1px solid #1f6feb;padding:3px 10px;border-radius:6px\">Edit config</a>"
         "<span class=\"badge " + hs_cls + "\">" + hs + "</span>"
         "<span class=\"badge " + lk_cls + "\">" + lk + "</span>"
         "<span class=\"dim\">" + esc(s["now"]) + "</span></header>" +
         fx_overlay +
         "<div class=\"wrap\"><div class=\"grid\">"
-        "<div class=\"card\"><div class=\"k\">拦截次数 feature_configuration</div><div class=\"v ok\">%d</div></div>" % len(s["intercepts"]) +
-        "<div class=\"card\"><div class=\"k\">最后拦截时间</div><div class=\"v s\">" + esc(last_int) + "</div></div>"
-        "<div class=\"card\"><div class=\"k\">车机 VIN</div><div class=\"v s\"><code>" + esc(s["vin"]) + "</code></div></div>"
-        "<div class=\"card\"><div class=\"k\">当前载荷（下次生效）</div><div class=\"v s\">%d B / md5 %s...</div></div>" % (p["bytes"], esc(p["md5"][:10])) +
+        "<div class=\"card\"><div class=\"k\">intercept count feature_configuration</div><div class=\"v ok\">%d</div></div>" % len(s["intercepts"]) +
+        "<div class=\"card\"><div class=\"k\">last intercept time</div><div class=\"v s\">" + esc(last_int) + "</div></div>"
+        "<div class=\"card\"><div class=\"k\">Vehicle VIN</div><div class=\"v s\"><code>" + esc(s["vin"]) + "</code></div></div>"
+        "<div class=\"card\"><div class=\"k\">current payload (takes effect next time)</div><div class=\"v s\">%d B / md5 %s...</div></div>" % (p["bytes"], esc(p["md5"][:10])) +
         "<div class=\"card " + cs_card_cls + "\"><div class=\"k " + cs_card_cls + "\">" + cs_label + "</div>"
         "<div class=\"v s\">__CARST__</div></div>"
-        "<div class=\"card " + hit_cls + "\"><div class=\"k " + hit_cls + "\">最后下发成功</div><div class=\"v s\">" + hit_txt + "</div></div>" +
-        "<div class=\"card\"><div class=\"k\">车机请求总数</div><div class=\"v\">%d</div></div>" +
-        "<div class=\"card\"><div class=\"k\">api-prd DNS 重定向</div><div class=\"v s\">%d / %d 次查询</div></div>" % (s["dns_redirect"], s["dns_api"]) +
+        "<div class=\"card " + hit_cls + "\"><div class=\"k " + hit_cls + "\">last delivery success</div><div class=\"v s\">" + hit_txt + "</div></div>" +
+        "<div class=\"card\"><div class=\"k\">vehicle request total</div><div class=\"v\">%d</div></div>" +
+        "<div class=\"card\"><div class=\"k\">api-prd DNS redirect</div><div class=\"v s\">%d / %d queries</div></div>" % (s["dns_redirect"], s["dns_api"]) +
         "</div>" + hs_html +
-        "<section><h2>下发时间线（配置变更 → 车机取配置）</h2><table><thead><tr>"
-        "<th>时间</th><th>类型</th><th>VIN / 字段</th><th>车机上送</th><th>回包</th><th>md5</th><th>链路</th>"
+        "<section><h2>delivery timeline (config change → vehicle fetch config)</h2><table><thead><tr>"
+        "<th>time</th><th>type</th><th>VIN / fields</th><th>vehicle upload</th><th>reply packet</th><th>md5</th><th>link</th>"
         "</tr></thead><tbody>" + "".join(int_rows) + "</tbody></table></section>"
-        "<section><h2>车机最近请求</h2><table><thead><tr><th>时间</th><th>方法</th><th>路径</th><th>重复</th><th>类型</th></tr></thead>"
+        "<section><h2>vehicle recent requests</h2><table><thead><tr><th>time</th><th>method</th><th>path</th><th>repeat</th><th>type</th></tr></thead>"
         "<tbody>" + "".join(rec_rows) + "</tbody></table></section>"
-        "<section><h2>接口调用分布</h2><table><thead><tr><th>接口</th><th>次数</th></tr></thead><tbody>" +
+        "<section><h2>interface call distribution</h2><table><thead><tr><th>interface</th><th>count</th></tr></thead><tbody>" +
         "".join(path_rows) + "</tbody></table></section>"
-        "<section><h2>配置变更记录（谁在什么时候改了下发字段）</h2><table><thead><tr>"
-        "<th>时间</th><th>来源</th><th>字节</th><th>md5</th><th>字段数</th></tr></thead><tbody>" +
+        "<section><h2>config change records (who changed delivery fields when)</h2><table><thead><tr>"
+        "<th>time</th><th>source</th><th>bytes</th><th>md5</th><th>fields count</th></tr></thead><tbody>" +
         "".join(cfg_rows) + "</tbody></table></section>"
-        "<section><h2>当前回包载荷 · <code>" + esc(p["md5"]) + "</code></h2><pre>" +
+        "<section><h2>Current reply packet payload · <code>" + esc(p["md5"]) + "</code></h2><pre>" +
         esc(json.dumps(p["json"], ensure_ascii=False, indent=2)) + "</pre></section>"
-        "<section><h2>链路计数（ARP 引流）</h2><table><thead><tr><th>投毒帧</th><th>DNS 请求</th>"
-        "<th>DNS 重定向</th><th>二层转发</th><th>RST</th><th>错误</th></tr></thead><tbody><tr>"
+        "<section><h2>Link count (ARP redirection)</h2><table><thead><tr><th>poison frames</th><th>DNS requests</th>"
+        "<th>DNS redirect</th><th>L2 forward</th><th>RST</th><th>errors</th></tr></thead><tbody><tr>"
         "<td>%d</td><td>%d</td><td>%d</td><td>%d</td><td>%d</td><td class=\"%s\">%d</td>"
         "</tr></tbody></table></section></div></body></html>" % (
             a["poison"], a["dns"], a["redirect"], a["fwd_l2"], a["rst"],
-            "bad" if a["error"] else "ok", a["error"])
+            "bad" if a["errors"] else "ok", a["errors"])
     )
     return out.replace("__CARST__", cs_html)
 
 
 @app.after_request
 def _no_cache(resp):
-    # 浏览器绝不缓存，保证 2 秒刷新拿到的都是最新渲染
+    # browser never caches, ensures 2-second refresh gets latest rendering
     resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     resp.headers["Pragma"] = "no-cache"
     resp.headers["Expires"] = "0"
@@ -808,3 +808,11 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+
+
+
+
+
+

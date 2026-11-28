@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""在 macOS/Linux 上启动真实服务，检查 DNS、看板和进程收尾。"""
+"""Start real services on macOS/Linux, check DNS, dashboard and process cleanup."""
 from __future__ import annotations
 
 import http.client
@@ -111,3 +111,6 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+
