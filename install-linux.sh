@@ -336,6 +336,33 @@ EOF
     systemctl stop dnsmasq 2>/dev/null || true
     systemctl disable dnsmasq 2>/dev/null || true
     log_info "System dnsmasq disabled (conflicts with dns_sink)"
+    # NAT and IP forwarding service
+    cat > "$SYSTEMD_DIR/fsd-nat.service" << 'EOF'
+[Unit]
+Description=FSD NAT and IP Forwarding
+After=network.target fsd-hotspot.service
+Before=fsd-dnsmasq.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+ExecStart=/usr/sbin/iptables -A FORWARD -i wlan0 -o eth0 -j ACCEPT
+ExecStart=/usr/sbin/iptables -A FORWARD -i eth0 -o wlan0 -m state --state RELATED,ESTABLISHED -j ACCEPT
+ExecStop=/usr/sbin/iptables -t nat -D POSTROUTING -o eth0 -j MASQUERADE
+ExecStop=/usr/sbin/iptables -D FORWARD -i wlan0 -o eth0 -j ACCEPT
+ExecStop=/usr/sbin/iptables -D FORWARD -i eth0 -o wlan0 -m state --state RELATED,ESTABLISHED -j ACCEPT
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    log_ok "fsd-nat.service created"
+    
+    # Enable IP forwarding permanently
+    echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-fsd-forwarding.conf
+    sysctl -p /etc/sysctl.d/99-fsd-forwarding.conf >/dev/null 2>&1
+    log_ok "IP forwarding enabled permanently"
+
     
     # Reload systemd
     systemctl daemon-reload
@@ -458,6 +485,7 @@ case "$1" in
     enable)
         echo "Enabling FSD services at boot..."
         systemctl enable fsd-hotspot
+        systemctl enable fsd-nat
         systemctl enable fsd-dnsmasq
         systemctl enable fsd-mitm
         echo "Services enabled"
@@ -601,5 +629,7 @@ for arg in "$@"; do
 done
 
 main "$@"
+
+
 
 
