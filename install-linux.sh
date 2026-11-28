@@ -39,17 +39,17 @@ log_step() {
 
 log_ok() {
     echo -e "     ${GREEN}OK${NC}    $1"
-    ((OK_COUNT++))
+    OK_COUNT=$((OK_COUNT + 1))
 }
 
 log_warn() {
     echo -e "     ${YELLOW}WARN${NC}  $1"
-    ((WARN_COUNT++))
+    WARN_COUNT=$((WARN_COUNT + 1))
 }
 
 log_fail() {
     echo -e "     ${RED}FAIL${NC}  $1"
-    ((FAIL_COUNT++))
+    FAIL_COUNT=$((FAIL_COUNT + 1))
 }
 
 log_info() {
@@ -79,7 +79,7 @@ detect_system() {
     
     # Detect Raspberry Pi
     if [ -f /proc/device-tree/model ]; then
-        PI_MODEL=$(cat /proc/device-tree/model)
+        PI_MODEL=$(cat /proc/device-tree/model 2>/dev/null || echo "Unknown")
         log_ok "Raspberry Pi detected: $PI_MODEL"
         IS_RPI=true
     else
